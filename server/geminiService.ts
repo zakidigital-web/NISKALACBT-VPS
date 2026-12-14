@@ -726,7 +726,7 @@ export async function generateSmpQuestions(params: {
   count: number;
 }): Promise<Array<Partial<Question>>> {
   const routing = getAiRoutingConfig();
-  const safeCount = Math.max(1, Math.min(5, Number(params.count) || 2));
+  const safeCount = Math.max(1, Math.min(20, Number(params.count) || 2));
 
   const typeGuide: Record<QuestionType, string> = {
     single_choice:
