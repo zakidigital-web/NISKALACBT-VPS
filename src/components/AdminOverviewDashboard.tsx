@@ -10,6 +10,7 @@ import {
   Clock,
   Copy,
   FileText,
+  Globe,
   GraduationCap,
   Layers,
   MonitorCheck,
@@ -124,14 +125,71 @@ export const AdminOverviewDashboard: React.FC<Props> = ({
   }, [loadOverview, liveEventCounter]);
 
   const handleCopyUrl = async (url: string) => {
+    let ok = false;
     try {
-      await navigator.clipboard.writeText(url);
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(url);
+        ok = true;
+      }
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {
+        ok = false;
+      }
+    }
+    if (ok) {
       setCopiedUrl(url);
       window.setTimeout(() => setCopiedUrl(null), 2000);
-    } catch {
-      // ignore clipboard errors
     }
   };
+
+  const accessEndpoints = React.useMemo(() => {
+    const items: Array<{ label: string; url: string; kind: 'web' | 'lan' | 'local' }> = [];
+    const seen = new Set<string>();
+    const add = (label: string, url: string, kind: 'web' | 'lan' | 'local') => {
+      const clean = url.replace(/\/+$/, '');
+      if (!clean || seen.has(clean)) return;
+      seen.add(clean);
+      items.push({ label, url: clean, kind });
+    };
+
+    if (typeof window !== 'undefined') {
+      const origin = window.location.origin;
+      const host = window.location.hostname;
+      const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '::1';
+      const isPrivateIp =
+        /^10\./.test(host) ||
+        /^192\.168\./.test(host) ||
+        /^172\.(1[6-9]|2\d|3[0-1])\./.test(host);
+
+      if (isLocal) {
+        add('Akses Lokal', origin, 'local');
+      } else if (isPrivateIp) {
+        add('Alamat LAN', origin, 'lan');
+      } else {
+        add('Alamat Web', origin, 'web');
+      }
+    }
+
+    for (const lanUrl of data?.networkUrls || []) {
+      if (/^https?:\/\/169\.254\./.test(lanUrl)) continue;
+      add('IP LAN', lanUrl, 'lan');
+    }
+
+    return items;
+  }, [data?.networkUrls]);
 
   const quickActions: Array<{
     id: AdminNavTarget;
@@ -248,22 +306,32 @@ export const AdminOverviewDashboard: React.FC<Props> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {data?.networkUrls?.[0] && (
+            {accessEndpoints.map((ep) => (
               <button
+                key={ep.url}
                 type="button"
-                onClick={() => void handleCopyUrl(data.networkUrls[0])}
+                onClick={() => void handleCopyUrl(ep.url)}
                 className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
-                title="Klik untuk menyalin alamat Wi-Fi LAN"
+                title={`Klik untuk menyalin ${ep.label} (${ep.url})`}
               >
-                <Wifi className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                <span className="font-mono">{data.networkUrls[0]}</span>
-                {copiedUrl === data.networkUrls[0] ? (
+                {ep.kind === 'web' ? (
+                  <Globe className="h-3.5 w-3.5 text-[#1D4ED8] shrink-0" />
+                ) : (
+                  <Wifi
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      ep.kind === 'lan' ? 'text-emerald-600' : 'text-amber-600'
+                    }`}
+                  />
+                )}
+                <span className="text-[11px] font-semibold text-slate-500">{ep.label}:</span>
+                <span className="font-mono">{ep.url}</span>
+                {copiedUrl === ep.url ? (
                   <Check className="h-3.5 w-3.5 text-emerald-600" />
                 ) : (
                   <Copy className="h-3.5 w-3.5 text-slate-400" />
                 )}
               </button>
-            )}
+            ))}
             <button
               type="button"
               onClick={() => void loadOverview()}
