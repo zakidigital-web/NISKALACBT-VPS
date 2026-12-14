@@ -129,10 +129,15 @@ const PROVIDER_CATALOG: ProviderDefinition[] = [
     defaultModel: 'gemini-3.8-flash',
     models: [
       { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (Cepat & Vision)', vision: true },
+      { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (Vision)', vision: true },
       { id: 'deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash (Hemat & Cepat)', vision: false },
+      { id: 'deepseek-v4-pro-0813', label: 'DeepSeek V4 Pro', vision: false },
       { id: 'qwen4-max', label: 'Qwen 4 Max (Penalaran Tinggi)', vision: false },
+      { id: 'qwen3.8-max', label: 'Qwen 3.8 Max', vision: false },
       { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5 (Vision)', vision: true },
+      { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 (Vision)', vision: true },
       { id: 'gpt-6-luna', label: 'GPT-6 Luna (Vision)', vision: true },
+      { id: 'gpt-6.1-sol', label: 'GPT-6.1 Sol (Vision)', vision: true },
       { id: 'kimi-k3.1-pro', label: 'Kimi K3.1 Pro', vision: false },
     ],
     description:
@@ -527,8 +532,21 @@ async function callExternalTextJson(params: {
     }),
   });
   if (!resp.ok) {
-    const errText = (await resp.text()).slice(0, 200);
-    throw new Error(`${def.name} mengembalikan HTTP ${resp.status}: ${errText}`);
+    const rawErr = (await resp.text()).slice(0, 400);
+    let errDetail = rawErr;
+    try {
+      const parsed = JSON.parse(rawErr) as { error?: { message?: string } | string; message?: string };
+      if (typeof parsed.error === 'object' && parsed.error?.message) {
+        errDetail = parsed.error.message;
+      } else if (typeof parsed.error === 'string') {
+        errDetail = parsed.error;
+      } else if (parsed.message) {
+        errDetail = parsed.message;
+      }
+    } catch {
+      // keep raw text
+    }
+    throw new Error(`${def.name} (${params.model || def.defaultModel}) HTTP ${resp.status}: ${errDetail}`);
   }
   const data = (await resp.json()) as {
     choices?: Array<{ message?: { content?: string } }>;

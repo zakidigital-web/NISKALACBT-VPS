@@ -48,6 +48,7 @@ export const AdminAiIntegration: React.FC = () => {
   // Per-provider live test state
   const [testingId, setTestingId] = useState<AiProviderId | null>(null);
   const [testResults, setTestResults] = useState<Record<string, ProviderTestResult>>({});
+  const [testModelByProvider, setTestModelByProvider] = useState<Partial<Record<AiProviderId, string>>>({});
 
   // Manual API Key input state
   const [editingSecretId, setEditingSecretId] = useState<AiProviderId | null>(null);
@@ -198,7 +199,23 @@ export const AdminAiIntegration: React.FC = () => {
     }
   };
 
+  const getEffectiveTestModel = (provider: AiProviderStatus): string => {
+    const manual = testModelByProvider[provider.id]?.trim();
+    if (manual) return manual;
+    if (routing?.questionGenProvider === provider.id && routing.questionGenModel) {
+      return routing.questionGenModel;
+    }
+    if (routing?.essayGradingProvider === provider.id && routing.essayGradingModel) {
+      return routing.essayGradingModel;
+    }
+    if (routing?.proctoringProvider === provider.id && routing.proctoringModel) {
+      return routing.proctoringModel;
+    }
+    return provider.defaultModel;
+  };
+
   const handleTestProvider = async (provider: AiProviderStatus) => {
+    const chosenModel = getEffectiveTestModel(provider);
     setTestingId(provider.id);
     setErrorMsg(null);
     try {
@@ -206,12 +223,12 @@ export const AdminAiIntegration: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({
           providerId: provider.id,
-          model: provider.defaultModel,
+          model: chosenModel,
         }),
       });
       setTestResults((prev) => ({ ...prev, [provider.id]: result }));
       setStatusMsg(
-        `Uji koneksi ${provider.name} berhasil (${result.latencyMs} ms): "${result.replyPreview}"`
+        `Uji koneksi ${provider.name} (${chosenModel}) berhasil (${result.latencyMs} ms): "${result.replyPreview}"`
       );
       await loadConfig();
     } catch (err) {
@@ -221,7 +238,7 @@ export const AdminAiIntegration: React.FC = () => {
         [provider.id]: {
           ok: false,
           providerId: provider.id,
-          model: provider.defaultModel,
+          model: chosenModel,
           latencyMs: 0,
           replyPreview: '',
           error: msg,
@@ -672,28 +689,57 @@ export const AdminAiIntegration: React.FC = () => {
                   <span className="font-mono text-[11px] text-slate-500 truncate">
                     {p.defaultModel}
                   </span>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingSecretId(editingSecretId === p.id ? null : p.id);
-                        setSecretInput('');
-                        setCustomUrlInput(p.customBaseUrl || '');
-                      }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50/70 px-2.5 py-1.5 text-xs font-semibold text-[#1D4ED8] hover:bg-blue-100 cursor-pointer whitespace-nowrap"
-                    >
-                      <KeyRound className="h-3 w-3" />
-                      {p.configured ? 'Ubah Key' : 'Atur Key'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!p.configured || isTesting}
-                      onClick={() => void handleTestProvider(p)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0F294D] hover:bg-slate-50 cursor-pointer disabled:opacity-45 whitespace-nowrap"
-                    >
-                      <Play className="h-3 w-3" />
-                      {isTesting ? 'Menguji...' : 'Uji Koneksi'}
-                    </button>
+                  <div className="space-y-2 pt-1">
+                    {p.configured && (
+                      <div>
+                        <label className="block text-[10px] font-semibold text-slate-500">
+                          Model untuk Uji Koneksi (bisa diketik manual)
+                        </label>
+                        <input
+                          type="text"
+                          list={`test-models-${p.id}`}
+                          value={testModelByProvider[p.id] ?? getEffectiveTestModel(p)}
+                          onChange={(e) =>
+                            setTestModelByProvider((prev) => ({
+                              ...prev,
+                              [p.id]: e.target.value,
+                            }))
+                          }
+                          placeholder={p.defaultModel}
+                          className="mt-0.5 w-full rounded-md border border-slate-200 bg-white px-2.5 py-1 font-mono text-[11px] text-slate-800 focus:border-[#1D4ED8] focus:outline-none"
+                        />
+                        <datalist id={`test-models-${p.id}`}>
+                          {p.models.map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.label}
+                            </option>
+                          ))}
+                        </datalist>
+                      </div>
+                    )}
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingSecretId(editingSecretId === p.id ? null : p.id);
+                          setSecretInput('');
+                          setCustomUrlInput(p.customBaseUrl || '');
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50/70 px-2.5 py-1.5 text-xs font-semibold text-[#1D4ED8] hover:bg-blue-100 cursor-pointer whitespace-nowrap"
+                      >
+                        <KeyRound className="h-3 w-3" />
+                        {p.configured ? 'Ubah Key' : 'Atur Key'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!p.configured || isTesting}
+                        onClick={() => void handleTestProvider(p)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0F294D] hover:bg-slate-50 cursor-pointer disabled:opacity-45 whitespace-nowrap"
+                      >
+                        <Play className="h-3 w-3" />
+                        {isTesting ? 'Menguji...' : 'Uji Koneksi'}
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
