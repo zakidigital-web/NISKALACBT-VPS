@@ -13,9 +13,11 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '../lib/apiClient';
 import {
+  BG_PATTERN_OPTIONS,
   BRAND_COLOR_PRESETS,
   DEFAULT_LOGIN_HERO_IMAGE,
   compressImageFileToDataUrl,
+  getBrandingBackgroundStyle,
 } from '../lib/brandingDefaults';
 import type { SchoolBranding, UserProfile } from '../types/cbt';
 
@@ -600,6 +602,45 @@ export const AdminBrandingSettings: React.FC<AdminBrandingSettingsProps> = ({
                       className="flex-1 rounded-lg border border-slate-200 px-3 py-2 font-mono text-xs uppercase text-slate-900"
                     />
                   </div>
+                </div>
+              </div>
+
+              <div className="space-y-2.5 border-t border-slate-100 pt-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Gaya Latar Belakang (Background CBT)
+                  </label>
+                  <p className="mt-0.5 text-[11px] text-slate-500">
+                    Diterapkan pada halaman Login, Portal Siswa, Ruang Ujian, dan Dasbor Admin/Guru.
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                  {BG_PATTERN_OPTIONS.map((opt) => {
+                    const selected = (form.bgPattern || 'default') === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => updateField('bgPattern', opt.id)}
+                        className={`rounded-xl border p-2 text-left transition cursor-pointer ${
+                          selected
+                            ? 'border-[#1D4ED8] ring-2 ring-blue-100 bg-blue-50/40'
+                            : 'border-slate-200 bg-white hover:border-slate-300'
+                        }`}
+                      >
+                        <div
+                          className="h-11 w-full rounded-lg border border-slate-200"
+                          style={getBrandingBackgroundStyle({
+                            ...form,
+                            bgPattern: opt.id,
+                          })}
+                        />
+                        <div className="mt-1.5 text-[11px] font-bold text-[#0F294D]">
+                          {opt.label}
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 

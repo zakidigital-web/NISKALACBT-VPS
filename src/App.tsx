@@ -22,7 +22,7 @@ import {
   Bell,
 } from 'lucide-react';
 import { apiFetch, connectRealtimeSocket, setAuthToken } from './lib/apiClient';
-import { DEFAULT_SCHOOL_BRANDING } from './lib/brandingDefaults';
+import { DEFAULT_SCHOOL_BRANDING, getBrandingBackgroundStyle } from './lib/brandingDefaults';
 import { getPendingOutboxItems, removeOutboxItem } from './lib/offlineStore';
 import { useOnlineStatus } from './hooks/usePWA';
 import { LoginPortal } from './components/LoginPortal';
@@ -329,6 +329,7 @@ export default function App() {
     return (
       <StudentExamRoom
         user={user}
+        branding={branding}
         sessionId={activeExamBundle.sessionId}
         exam={activeExamBundle.exam}
         questions={activeExamBundle.questions}
@@ -353,7 +354,7 @@ export default function App() {
   // 3. Student Portal Layout
   if (user.role === 'student') {
     return (
-      <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
+      <div className="min-h-screen flex flex-col" style={getBrandingBackgroundStyle(branding)}>
         <header className="border-b border-slate-200 bg-white">
           <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 py-3.5">
             <div className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
@@ -596,7 +597,7 @@ export default function App() {
       : allowedNav.find((n) => n.id === activeNav) || allowedNav[0];
 
   return (
-    <div className="min-h-screen flex bg-[#F8FAFC] overflow-x-hidden">
+    <div className="min-h-screen flex overflow-x-hidden" style={getBrandingBackgroundStyle(branding)}>
       {/* Desktop Fixed Sidebar (256px) */}
       <aside className="no-print hidden lg:flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white">
         <div className="flex items-center gap-2.5 border-b border-slate-200 px-5 py-4">
@@ -919,6 +920,8 @@ export default function App() {
 
           {activeNav === 'bank' && (
             <TeacherQuestionBank
+              currentUserId={user.id}
+              userRole={user.role}
               onScheduleBank={
                 user.role === 'admin'
                   ? (bankId) => {

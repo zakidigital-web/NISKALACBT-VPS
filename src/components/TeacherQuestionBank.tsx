@@ -10,8 +10,10 @@ import {
   FileSpreadsheet,
   FileText,
   Image as ImageIcon,
+  Lock,
   Pencil,
   Plus,
+  Search,
   Sigma,
   Sparkles,
   Trash2,
@@ -29,9 +31,11 @@ import {
   parseWordQuestionsDocx,
 } from '../lib/wordQuestionCodec';
 import { MathText } from './MathText';
-import type { Question, QuestionBank, QuestionType } from '../types/cbt';
+import type { Question, QuestionBank, QuestionType, UserRole } from '../types/cbt';
 
 interface TeacherQuestionBankProps {
+  currentUserId?: string;
+  userRole?: UserRole;
   onScheduleBank?: (bankId: string) => void;
   onBanksChanged?: () => void;
 }
@@ -54,11 +58,15 @@ const MATH_SNIPPETS: Array<{ label: string; snippet: string }> = [
 ];
 
 export const TeacherQuestionBank: React.FC<TeacherQuestionBankProps> = ({
+  currentUserId,
+  userRole,
   onScheduleBank,
   onBanksChanged,
 }) => {
   const [banks, setBanks] = useState<QuestionBank[]>([]);
   const [selectedBankId, setSelectedBankId] = useState<string>('');
+  const [bankSearch, setBankSearch] = useState('');
+  const [bankGradeFilter, setBankGradeFilter] = useState('all');
   const [loadingBanks, setLoadingBanks] = useState(true);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loading, setLoading] = useState(false);
@@ -800,16 +808,13 @@ export const TeacherQuestionBank: React.FC<TeacherQuestionBankProps> = ({
           </div>
         </div>
 
-        {/* Active Packet Selector & Packet Actions */}
-        <div className="flex flex-col gap-3 border-t border-slate-100 pt-3.5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <label
-                htmlFor="bank-packet-select"
-                className="block text-xs font-semibold text-slate-600"
-              >
-                Paket Soal Dipilih
-              </label>
+        {/* Bank List Directory & Packet Actions */}
+        <div className="space-y-3 border-t border-slate-100 pt-3.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold text-[#0F294D]">
+                Daftar Paket Bank Soal ({visibleBanks.length})
+              </span>
               {archivedBanksCount > 0 && (
                 <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 cursor-pointer">
                   <input
@@ -822,102 +827,289 @@ export const TeacherQuestionBank: React.FC<TeacherQuestionBankProps> = ({
                 </label>
               )}
             </div>
-            <div className="mt-1 flex flex-col sm:flex-row sm:items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                <input
+                  type="text"
+                  value={bankSearch}
+                  onChange={(e) => setBankSearch(e.target.value)}
+                  placeholder="Cari judul, mapel, pembuat..."
+                  className="w-48 sm:w-56 rounded-lg border border-slate-200 bg-white pl-8 pr-2.5 py-1.5 text-xs focus:border-[#1D4ED8] focus:outline-none"
+                />
+              </div>
               <select
-                id="bank-packet-select"
-                value={selectedBank?.id || ''}
-                onChange={(e) => setSelectedBankId(e.target.value)}
-                disabled={loadingBanks || visibleBanks.length === 0}
-                className="w-full sm:max-w-md rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-[#0F294D] focus:border-[#1D4ED8] focus:outline-none"
+                value={bankGradeFilter}
+                onChange={(e) => setBankGradeFilter(e.target.value)}
+                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
               >
-                {visibleBanks.length === 0 && (
-                  <option value="">
-                    {banks.length === 0
-                      ? 'Belum ada paket soal'
-                      : 'Tidak ada paket aktif (cek Tampilkan Arsip)'}
-                  </option>
-                )}
-                {visibleBanks.map((bk) => (
-                  <option key={bk.id} value={bk.id}>
-                    {bk.archived ? '[ARSIP] ' : ''}
-                    [{bk.gradeLevel}] {bk.title} ({bk.questionCount} soal)
-                  </option>
-                ))}
+                <option value="all">Semua Jenjang</option>
+                <option value="Kelas VII">Kelas VII</option>
+                <option value="Kelas VIII">Kelas VIII</option>
+                <option value="Kelas IX">Kelas IX</option>
               </select>
-              {selectedBank && (
-                <p className="text-xs text-slate-500 truncate">
-                  {selectedBank.subject} · {selectedBank.gradeLevel} ·{' '}
-                  <strong className="font-mono text-[#0F294D] tabular-nums">
-                    {activeQuestions.length}
-                  </strong>{' '}
-                  butir aktif
-                </p>
-              )}
             </div>
           </div>
 
-          {selectedBank && (
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={handleOpenEditBank}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#0F294D] hover:bg-slate-50 whitespace-nowrap cursor-pointer"
-                title="Ubah Nama, Mapel, atau Kelas Paket Soal"
-              >
-                <Pencil className="h-3.5 w-3.5 text-[#1D4ED8]" />
-                Edit Paket
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleDuplicateBank()}
-                disabled={duplicatingBank}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#0F294D] hover:bg-slate-50 whitespace-nowrap cursor-pointer disabled:opacity-50"
-                title="Gandakan Paket Soal Beserta Seluruh Butir Soalnya"
-              >
-                <Copy className="h-3.5 w-3.5 text-emerald-600" />
-                {duplicatingBank ? 'Menduplikasi...' : 'Duplikasi'}
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleExportWord()}
-                disabled={exportingWord || questions.length === 0}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#0F294D] hover:bg-slate-50 whitespace-nowrap cursor-pointer disabled:opacity-50"
-              >
-                <FileText className="h-3.5 w-3.5 text-[#1D4ED8]" />
-                {exportingWord ? 'Mengekspor...' : 'Ekspor Word'}
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleToggleArchiveBank()}
-                disabled={archivingBank}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-50 ${
-                  selectedBank.archived
-                    ? 'border-emerald-200 bg-emerald-50 text-[#15803D] hover:bg-emerald-100'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                {selectedBank.archived ? (
-                  <>
-                    <ArchiveRestore className="h-3.5 w-3.5" />
-                    Pulihkan
-                  </>
-                ) : (
-                  <>
-                    <Archive className="h-3.5 w-3.5 text-slate-500" />
-                    Arsipkan
-                  </>
+          {(() => {
+            const q = bankSearch.trim().toLowerCase();
+            const filteredDirectory = visibleBanks.filter((bk) => {
+              if (bankGradeFilter !== 'all' && bk.gradeLevel !== bankGradeFilter) return false;
+              if (!q) return true;
+              return (
+                bk.title.toLowerCase().includes(q) ||
+                bk.subject.toLowerCase().includes(q) ||
+                (bk.creatorName || '').toLowerCase().includes(q)
+              );
+            });
+            const canManageBank = (bk?: QuestionBank | null) => {
+              if (!bk) return false;
+              if (!userRole || userRole === 'admin') return true;
+              return bk.createdBy === currentUserId;
+            };
+            const canManageSelected = canManageBank(selectedBank);
+
+            return (
+              <>
+                <div className="overflow-x-auto rounded-xl border border-slate-200 bg-[#F8FAFC]">
+                  {loadingBanks ? (
+                    <div className="p-4 text-center text-xs text-slate-500">
+                      Memuat daftar paket bank soal...
+                    </div>
+                  ) : filteredDirectory.length === 0 ? (
+                    <div className="p-5 text-center text-xs text-slate-500">
+                      {banks.length === 0
+                        ? 'Belum ada paket bank soal. Klik "Paket Soal Baru" untuk memulai.'
+                        : 'Tidak ada paket bank soal yang sesuai filter.'}
+                    </div>
+                  ) : (
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-slate-200 bg-white text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                        <tr>
+                          <th className="px-3.5 py-2.5">Paket Bank Soal</th>
+                          <th className="px-3.5 py-2.5">Mapel &amp; Jenjang</th>
+                          <th className="px-3.5 py-2.5">Butir Soal</th>
+                          <th className="px-3.5 py-2.5">Pembuat</th>
+                          <th className="px-3.5 py-2.5 text-right">Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 bg-white">
+                        {filteredDirectory.map((bk) => {
+                          const isSelected = selectedBank?.id === bk.id;
+                          const isMine = bk.createdBy === currentUserId;
+                          const manageable = canManageBank(bk);
+                          return (
+                            <tr
+                              key={bk.id}
+                              onClick={() => setSelectedBankId(bk.id)}
+                              className={`cursor-pointer transition-colors ${
+                                isSelected ? 'bg-[#EFF6FF]/80' : 'hover:bg-slate-50'
+                              }`}
+                            >
+                              <td className="px-3.5 py-2.5">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-bold text-[#0F294D]">{bk.title}</span>
+                                  {isSelected && (
+                                    <span className="rounded bg-[#1D4ED8] px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                                      Aktif
+                                    </span>
+                                  )}
+                                  {bk.archived && (
+                                    <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-[#92400E]">
+                                      Arsip
+                                    </span>
+                                  )}
+                                </div>
+                                {bk.description && (
+                                  <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-500">
+                                    {bk.description}
+                                  </p>
+                                )}
+                              </td>
+                              <td className="px-3.5 py-2.5 whitespace-nowrap">
+                                <div className="font-semibold text-slate-800">{bk.subject}</div>
+                                <div className="text-[11px] text-slate-500">{bk.gradeLevel}</div>
+                              </td>
+                              <td className="px-3.5 py-2.5 whitespace-nowrap font-mono font-bold text-[#0F294D]">
+                                {bk.questionCount} soal
+                              </td>
+                              <td className="px-3.5 py-2.5 whitespace-nowrap">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="font-medium text-slate-700">
+                                    {bk.creatorName || (bk.creatorRole === 'admin' ? 'Admin' : 'Guru')}
+                                  </span>
+                                  <span
+                                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                      bk.creatorRole === 'admin'
+                                        ? 'bg-purple-100 text-purple-800'
+                                        : isMine
+                                          ? 'bg-emerald-100 text-[#15803D]'
+                                          : 'bg-slate-100 text-slate-600'
+                                    }`}
+                                  >
+                                    {bk.creatorRole === 'admin'
+                                      ? 'Admin'
+                                      : isMine
+                                        ? 'Saya'
+                                        : 'Guru'}
+                                  </span>
+                                </div>
+                              </td>
+                              <td
+                                className="px-3.5 py-2.5 text-right whitespace-nowrap"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <div className="inline-flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedBankId(bk.id);
+                                      setToolTab('list');
+                                    }}
+                                    className="rounded border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-[#0F294D] hover:bg-slate-100 cursor-pointer"
+                                  >
+                                    Buka
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedBankId(bk.id);
+                                      void handleDuplicateBank();
+                                    }}
+                                    disabled={duplicatingBank}
+                                    title="Duplikasi paket soal"
+                                    className="rounded border border-slate-200 bg-white p-1.5 text-emerald-700 hover:bg-emerald-50 cursor-pointer disabled:opacity-50"
+                                  >
+                                    <Copy className="h-3.5 w-3.5" />
+                                  </button>
+                                  {manageable ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedBankId(bk.id);
+                                        if (isSelected) {
+                                          void handleDeleteBank();
+                                        } else {
+                                          setFeedback('Paket dipilih. Klik ikon hapus pada toolbar di bawah untuk menghapus.');
+                                        }
+                                      }}
+                                      title="Hapus paket soal"
+                                      className="rounded border border-slate-200 bg-white p-1.5 text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-[#B91C1C] cursor-pointer"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </button>
+                                  ) : (
+                                    <span
+                                      title={
+                                        bk.creatorRole === 'admin'
+                                          ? 'Bank soal milik Admin tidak dapat dihapus/diubah oleh Guru'
+                                          : 'Hanya pembuat bank soal atau Admin yang dapat menghapus'
+                                      }
+                                      className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-semibold text-slate-500"
+                                    >
+                                      <Lock className="h-3 w-3" />
+                                      Terkunci
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+
+                {selectedBank && (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2.5">
+                    <div className="text-xs text-slate-600">
+                      <span className="font-bold text-[#0F294D]">{selectedBank.title}</span> ·{' '}
+                      {selectedBank.subject} · {selectedBank.gradeLevel} ·{' '}
+                      <strong className="font-mono text-[#0F294D] tabular-nums">
+                        {activeQuestions.length}
+                      </strong>{' '}
+                      butir aktif
+                      {!canManageSelected && (
+                        <span className="ml-2 inline-flex items-center gap-1 rounded bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-[#92400E]">
+                          <Lock className="h-3 w-3" />
+                          {selectedBank.creatorRole === 'admin'
+                            ? 'Milik Admin (Hanya Baca · Bisa Duplikasi)'
+                            : 'Milik Guru Lain (Hanya Baca · Bisa Duplikasi)'}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {canManageSelected && (
+                        <button
+                          type="button"
+                          onClick={handleOpenEditBank}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0F294D] hover:bg-slate-50 whitespace-nowrap cursor-pointer"
+                          title="Ubah Nama, Mapel, atau Kelas Paket Soal"
+                        >
+                          <Pencil className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                          Edit Paket
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void handleDuplicateBank()}
+                        disabled={duplicatingBank}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0F294D] hover:bg-slate-50 whitespace-nowrap cursor-pointer disabled:opacity-50"
+                        title="Gandakan Paket Soal Beserta Seluruh Butir Soalnya"
+                      >
+                        <Copy className="h-3.5 w-3.5 text-emerald-600" />
+                        {duplicatingBank ? 'Menduplikasi...' : 'Duplikasi'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleExportWord()}
+                        disabled={exportingWord || questions.length === 0}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0F294D] hover:bg-slate-50 whitespace-nowrap cursor-pointer disabled:opacity-50"
+                      >
+                        <FileText className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                        {exportingWord ? 'Mengekspor...' : 'Ekspor Word'}
+                      </button>
+                      {canManageSelected && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => void handleToggleArchiveBank()}
+                            disabled={archivingBank}
+                            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-50 ${
+                              selectedBank.archived
+                                ? 'border-emerald-200 bg-emerald-50 text-[#15803D] hover:bg-emerald-100'
+                                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            {selectedBank.archived ? (
+                              <>
+                                <ArchiveRestore className="h-3.5 w-3.5" />
+                                Pulihkan
+                              </>
+                            ) : (
+                              <>
+                                <Archive className="h-3.5 w-3.5 text-slate-500" />
+                                Arsipkan
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteBank()}
+                            className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:border-red-200 hover:text-[#B91C1C] cursor-pointer"
+                            title="Hapus Paket Soal"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
                 )}
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleDeleteBank()}
-                className="inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-500 hover:border-red-200 hover:text-[#B91C1C] cursor-pointer"
-                title="Hapus Paket Soal"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
+              </>
+            );
+          })()}
         </div>
       </div>
 

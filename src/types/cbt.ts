@@ -81,6 +81,8 @@ export interface QuestionBank {
   archived?: boolean;
   archivedAt?: string | null;
   createdBy: string;
+  creatorName?: string;
+  creatorRole?: UserRole;
   createdAt: string;
 }
 
@@ -410,6 +412,8 @@ export interface StudentImportResult {
   errors: string[];
 }
 
+export type CbtBgPattern = 'default' | 'plain' | 'grid' | 'dots' | 'gradient';
+
 export interface SchoolBranding {
   appName: string;
   schoolName: string;
@@ -427,6 +431,7 @@ export interface SchoolBranding {
   cardHeaderTitle: string;
   primaryColor: string;
   accentColor: string;
+  bgPattern?: CbtBgPattern;
   showDemoAccounts: boolean;
   demoAdminName?: string;
 }

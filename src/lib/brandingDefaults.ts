@@ -1,4 +1,5 @@
-import type { SchoolBranding } from '../types/cbt';
+import type { CSSProperties } from 'react';
+import type { CbtBgPattern, SchoolBranding } from '../types/cbt';
 
 export const DEFAULT_LOGIN_HERO_IMAGE = '/src/assets/images/hero_smp_cbt_lab_1796355891264.jpg';
 
@@ -20,8 +21,52 @@ export const DEFAULT_SCHOOL_BRANDING: SchoolBranding = {
   cardHeaderTitle: 'KARTU PESERTA UJIAN CBT',
   primaryColor: '#0F294D',
   accentColor: '#1D4ED8',
+  bgPattern: 'default',
   showDemoAccounts: true,
 };
+
+export const BG_PATTERN_OPTIONS: Array<{
+  id: CbtBgPattern;
+  label: string;
+  desc: string;
+}> = [
+  { id: 'default', label: 'Abu Lembut (Standar)', desc: 'Latar belakang standar CBT yang nyaman di mata.' },
+  { id: 'plain', label: 'Putih Polos', desc: 'Tampilan bersih putih polos minim distraksi.' },
+  { id: 'grid', label: 'Kotak-Kotak (Grid)', desc: 'Pola garis kotak-kotak halus ala kertas milimeter.' },
+  { id: 'dots', label: 'Titik-Titik (Dots)', desc: 'Pola titik halus modern & rapi.' },
+  { id: 'gradient', label: 'Gradasi Tema Sekolah', desc: 'Gradasi lembut mengikuti warna identitas sekolah.' },
+];
+
+export function getBrandingBackgroundStyle(branding?: Partial<SchoolBranding> | null): CSSProperties {
+  const pattern: CbtBgPattern = branding?.bgPattern || 'default';
+  if (pattern === 'plain') {
+    return { backgroundColor: '#FFFFFF' };
+  }
+  if (pattern === 'grid') {
+    return {
+      backgroundColor: '#F8FAFC',
+      backgroundImage:
+        'linear-gradient(to right, rgba(148, 163, 184, 0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(148, 163, 184, 0.16) 1px, transparent 1px)',
+      backgroundSize: '28px 28px',
+    };
+  }
+  if (pattern === 'dots') {
+    return {
+      backgroundColor: '#F8FAFC',
+      backgroundImage: 'radial-gradient(rgba(148, 163, 184, 0.36) 1.25px, transparent 1.25px)',
+      backgroundSize: '22px 22px',
+    };
+  }
+  if (pattern === 'gradient') {
+    const [pr, pg, pb] = hexToRgbTuple(branding?.primaryColor || '#0F294D', [15, 41, 77]);
+    const [ar, ag, ab] = hexToRgbTuple(branding?.accentColor || '#1D4ED8', [29, 78, 216]);
+    return {
+      backgroundColor: '#F8FAFC',
+      backgroundImage: `linear-gradient(135deg, rgba(${pr}, ${pg}, ${pb}, 0.09) 0%, #F8FAFC 48%, rgba(${ar}, ${ag}, ${ab}, 0.11) 100%)`,
+    };
+  }
+  return { backgroundColor: '#F8FAFC' };
+}
 
 export const BRAND_COLOR_PRESETS: Array<{
   label: string;

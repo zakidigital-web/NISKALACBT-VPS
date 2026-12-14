@@ -571,6 +571,12 @@ function sanitizeHexColor(input: unknown, fallback: string): string {
   return /^#[0-9a-fA-F]{6}$/.test(trimmed) ? trimmed.toUpperCase() : fallback;
 }
 
+function sanitizeBgPattern(input: unknown, fallback: SchoolBranding['bgPattern'] = 'default'): NonNullable<SchoolBranding['bgPattern']> {
+  return input === 'default' || input === 'plain' || input === 'grid' || input === 'dots' || input === 'gradient'
+    ? input
+    : fallback || 'default';
+}
+
 function sanitizeShortText(input: unknown, fallback: string, maxLen: number): string {
   if (typeof input !== 'string') return fallback;
   const clean = input.trim().slice(0, maxLen);
@@ -599,6 +605,7 @@ function getSchoolBranding(): SchoolBranding {
     ...saved,
     primaryColor: sanitizeHexColor(saved.primaryColor, DEFAULT_SCHOOL_BRANDING.primaryColor),
     accentColor: sanitizeHexColor(saved.accentColor, DEFAULT_SCHOOL_BRANDING.accentColor),
+    bgPattern: sanitizeBgPattern(saved.bgPattern, DEFAULT_SCHOOL_BRANDING.bgPattern),
     schoolLogoUrl:
       saved.schoolLogoUrl !== undefined
         ? sanitizeBrandImageUrl(saved.schoolLogoUrl, '')
@@ -707,6 +714,10 @@ app.put('/api/branding', requireAuth(['admin']), (req: AuthRequest, res) => {
         : current.cardHeaderTitle,
     primaryColor: sanitizeHexColor(body.primaryColor, current.primaryColor),
     accentColor: sanitizeHexColor(body.accentColor, current.accentColor),
+    bgPattern:
+      body.bgPattern !== undefined
+        ? sanitizeBgPattern(body.bgPattern, current.bgPattern)
+        : sanitizeBgPattern(current.bgPattern, DEFAULT_SCHOOL_BRANDING.bgPattern),
     showDemoAccounts:
       typeof body.showDemoAccounts === 'boolean'
         ? body.showDemoAccounts
@@ -2209,6 +2220,14 @@ app.delete('/api/classes/:id', requireAuth(['admin']), (req, res) => {
 // ========================
 // Question Bank (Paket Bank Soal — Buat Soal Dulu Baru Jadwalkan Ujian)
 // ========================
+function canModifyQuestionBank(user: UserProfile, bankRow: Record<string, unknown>): boolean {
+  if (user.role === 'admin') return true;
+  if (user.role === 'teacher') {
+    return String(bankRow.created_by || '') === user.id;
+  }
+  return false;
+}
+
 function mapQuestionBankRow(row: Record<string, unknown>, questionCount: number) {
   return {
     id: String(row.id),
@@ -2220,6 +2239,8 @@ function mapQuestionBankRow(row: Record<string, unknown>, questionCount: number)
     archived: Boolean(row.archived),
     archivedAt: row.archived_at ? String(row.archived_at) : null,
     createdBy: String(row.created_by || 'usr-admin-1'),
+    creatorName: row.creator_name ? String(row.creator_name) : undefined,
+    creatorRole: row.creator_role ? (String(row.creator_role) as UserRole) : undefined,
     createdAt: String(row.created_at),
   };
 }
@@ -2262,7 +2283,12 @@ function cloneBankQuestionsToExam(bankId: string, examId: string): number {
 
 app.get('/api/question-banks', requireAuth(['admin', 'teacher']), (req: AuthRequest, res) => {
   const rows = db
-    .prepare('SELECT * FROM question_banks ORDER BY archived ASC, grade_level ASC, created_at DESC')
+    .prepare(
+      `SELECT qb.*, u.name AS creator_name, u.role AS creator_role
+       FROM question_banks qb
+       LEFT JOIN users u ON u.id = qb.created_by
+       ORDER BY qb.archived ASC, qb.grade_level ASC, qb.created_at DESC`
+    )
     .all() as Array<Record<string, unknown>>;
   const countStmt = db.prepare(
     'SELECT COUNT(*) as c FROM bank_questions WHERE bank_id = ? AND COALESCE(archived, 0) = 0'
@@ -2299,20 +2325,30 @@ app.post('/api/question-banks', requireAuth(['admin', 'teacher']), (req: AuthReq
     now
   );
 
-  const row = db.prepare('SELECT * FROM question_banks WHERE id = ?').get(id) as Record<
-    string,
-    unknown
-  >;
+  const row = db
+    .prepare(
+      `SELECT qb.*, u.name AS creator_name, u.role AS creator_role
+       FROM question_banks qb
+       LEFT JOIN users u ON u.id = qb.created_by
+       WHERE qb.id = ?`
+    )
+    .get(id) as Record<string, unknown>;
   res.status(201).json({ bank: mapQuestionBankRow(row, 0) });
 });
 
-app.patch('/api/question-banks/:id', requireAuth(['admin', 'teacher']), (req, res) => {
+app.patch('/api/question-banks/:id', requireAuth(['admin', 'teacher']), (req: AuthRequest, res) => {
   const bankId = req.params.id;
   const existing = db.prepare('SELECT * FROM question_banks WHERE id = ?').get(bankId) as
     | Record<string, unknown>
     | undefined;
   if (!existing) {
     res.status(404).json({ error: 'Paket bank soal tidak ditemukan.' });
+    return;
+  }
+  if (!canModifyQuestionBank(req.user!, existing)) {
+    res.status(403).json({
+      error: 'Bank soal milik Admin atau guru lain tidak dapat diubah/diarsipkan oleh Anda.',
+    });
     return;
   }
 
@@ -2347,10 +2383,14 @@ app.patch('/api/question-banks/:id', requireAuth(['admin', 'teacher']), (req, re
     bankId
   );
 
-  const updated = db.prepare('SELECT * FROM question_banks WHERE id = ?').get(bankId) as Record<
-    string,
-    unknown
-  >;
+  const updated = db
+    .prepare(
+      `SELECT qb.*, u.name AS creator_name, u.role AS creator_role
+       FROM question_banks qb
+       LEFT JOIN users u ON u.id = qb.created_by
+       WHERE qb.id = ?`
+    )
+    .get(bankId) as Record<string, unknown>;
   const cnt = (
     db
       .prepare(
@@ -2472,12 +2512,21 @@ app.post('/api/question-banks/:id/duplicate', requireAuth(['admin', 'teacher']),
   });
 });
 
-app.delete('/api/question-banks/:id', requireAuth(['admin', 'teacher']), (req, res) => {
-  const result = db.prepare('DELETE FROM question_banks WHERE id = ?').run(req.params.id);
-  if (result.changes === 0) {
+app.delete('/api/question-banks/:id', requireAuth(['admin', 'teacher']), (req: AuthRequest, res) => {
+  const existing = db.prepare('SELECT * FROM question_banks WHERE id = ?').get(req.params.id) as
+    | Record<string, unknown>
+    | undefined;
+  if (!existing) {
     res.status(404).json({ error: 'Paket bank soal tidak ditemukan.' });
     return;
   }
+  if (!canModifyQuestionBank(req.user!, existing)) {
+    res.status(403).json({
+      error: 'Bank soal milik Admin atau guru lain tidak dapat dihapus oleh Anda.',
+    });
+    return;
+  }
+  db.prepare('DELETE FROM question_banks WHERE id = ?').run(req.params.id);
   res.json({ deleted: true });
 });
 
@@ -2489,11 +2538,19 @@ app.get('/api/question-banks/:id/questions', requireAuth(['admin', 'teacher']), 
   res.json({ questions: rows.map((r) => mapQuestionRow(r, true)) });
 });
 
-app.post('/api/question-banks/:id/questions', requireAuth(['admin', 'teacher']), (req, res) => {
+app.post('/api/question-banks/:id/questions', requireAuth(['admin', 'teacher']), (req: AuthRequest, res) => {
   const bankId = req.params.id;
-  const bankExists = db.prepare('SELECT id FROM question_banks WHERE id = ?').get(bankId);
+  const bankExists = db.prepare('SELECT id, created_by FROM question_banks WHERE id = ?').get(bankId) as
+    | Record<string, unknown>
+    | undefined;
   if (!bankExists) {
     res.status(404).json({ error: 'Paket bank soal tidak ditemukan.' });
+    return;
+  }
+  if (!canModifyQuestionBank(req.user!, bankExists)) {
+    res.status(403).json({
+      error: 'Anda tidak dapat menambah soal ke bank soal milik Admin atau guru lain.',
+    });
     return;
   }
 
@@ -2554,11 +2611,19 @@ app.post('/api/question-banks/:id/questions', requireAuth(['admin', 'teacher']),
 app.post(
   '/api/question-banks/:id/questions/import',
   requireAuth(['admin', 'teacher']),
-  (req, res) => {
+  (req: AuthRequest, res) => {
     const bankId = req.params.id;
-    const bankExists = db.prepare('SELECT id FROM question_banks WHERE id = ?').get(bankId);
+    const bankExists = db.prepare('SELECT id, created_by FROM question_banks WHERE id = ?').get(bankId) as
+      | Record<string, unknown>
+      | undefined;
     if (!bankExists) {
       res.status(404).json({ error: 'Paket bank soal tidak ditemukan.' });
+      return;
+    }
+    if (!canModifyQuestionBank(req.user!, bankExists)) {
+      res.status(403).json({
+        error: 'Anda tidak dapat mengimpor soal ke bank soal milik Admin atau guru lain.',
+      });
       return;
     }
 
@@ -2611,12 +2676,23 @@ app.post(
   }
 );
 
-app.put('/api/bank-questions/:id', requireAuth(['admin', 'teacher']), (req, res) => {
-  const existing = db.prepare('SELECT * FROM bank_questions WHERE id = ?').get(req.params.id) as
-    | Record<string, unknown>
-    | undefined;
+app.put('/api/bank-questions/:id', requireAuth(['admin', 'teacher']), (req: AuthRequest, res) => {
+  const existing = db
+    .prepare(
+      `SELECT bq.*, qb.created_by AS bank_created_by
+       FROM bank_questions bq
+       JOIN question_banks qb ON qb.id = bq.bank_id
+       WHERE bq.id = ?`
+    )
+    .get(req.params.id) as Record<string, unknown> | undefined;
   if (!existing) {
     res.status(404).json({ error: 'Butir soal tidak ditemukan.' });
+    return;
+  }
+  if (!canModifyQuestionBank(req.user!, { created_by: existing.bank_created_by })) {
+    res.status(403).json({
+      error: 'Butir soal pada bank milik Admin atau guru lain tidak dapat diubah oleh Anda.',
+    });
     return;
   }
 
@@ -2680,12 +2756,23 @@ app.put('/api/bank-questions/:id', requireAuth(['admin', 'teacher']), (req, res)
   res.json({ question: mapQuestionRow(updated, true) });
 });
 
-app.patch('/api/bank-questions/:id/archive', requireAuth(['admin', 'teacher']), (req, res) => {
-  const existing = db.prepare('SELECT * FROM bank_questions WHERE id = ?').get(req.params.id) as
-    | Record<string, unknown>
-    | undefined;
+app.patch('/api/bank-questions/:id/archive', requireAuth(['admin', 'teacher']), (req: AuthRequest, res) => {
+  const existing = db
+    .prepare(
+      `SELECT bq.*, qb.created_by AS bank_created_by
+       FROM bank_questions bq
+       JOIN question_banks qb ON qb.id = bq.bank_id
+       WHERE bq.id = ?`
+    )
+    .get(req.params.id) as Record<string, unknown> | undefined;
   if (!existing) {
     res.status(404).json({ error: 'Butir soal tidak ditemukan.' });
+    return;
+  }
+  if (!canModifyQuestionBank(req.user!, { created_by: existing.bank_created_by })) {
+    res.status(403).json({
+      error: 'Butir soal pada bank milik Admin atau guru lain tidak dapat diarsipkan oleh Anda.',
+    });
     return;
   }
   const archived = Boolean((req.body as { archived?: boolean }).archived);
@@ -2698,7 +2785,25 @@ app.patch('/api/bank-questions/:id/archive', requireAuth(['admin', 'teacher']), 
   res.json({ question: mapQuestionRow(updated, true) });
 });
 
-app.delete('/api/bank-questions/:id', requireAuth(['admin', 'teacher']), (req, res) => {
+app.delete('/api/bank-questions/:id', requireAuth(['admin', 'teacher']), (req: AuthRequest, res) => {
+  const existing = db
+    .prepare(
+      `SELECT bq.id, qb.created_by AS bank_created_by
+       FROM bank_questions bq
+       JOIN question_banks qb ON qb.id = bq.bank_id
+       WHERE bq.id = ?`
+    )
+    .get(req.params.id) as Record<string, unknown> | undefined;
+  if (!existing) {
+    res.status(404).json({ error: 'Butir soal tidak ditemukan.' });
+    return;
+  }
+  if (!canModifyQuestionBank(req.user!, { created_by: existing.bank_created_by })) {
+    res.status(403).json({
+      error: 'Butir soal pada bank milik Admin atau guru lain tidak dapat dihapus oleh Anda.',
+    });
+    return;
+  }
   db.prepare('DELETE FROM bank_questions WHERE id = ?').run(req.params.id);
   res.json({ deleted: true });
 });

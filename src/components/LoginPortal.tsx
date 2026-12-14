@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { apiFetch, setAuthToken } from '../lib/apiClient';
 import { requestCameraStream } from '../lib/cameraHelper';
-import { DEFAULT_SCHOOL_BRANDING } from '../lib/brandingDefaults';
+import { DEFAULT_SCHOOL_BRANDING, getBrandingBackgroundStyle } from '../lib/brandingDefaults';
 import { PWAInstallButton } from './PWAInstallButton';
 import { CbtStepByStepGuide } from './CbtStepByStepGuide';
 import type { SchoolBranding, UserProfile, UserRole } from '../types/cbt';
@@ -229,7 +229,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
+    <div className="min-h-screen flex flex-col" style={getBrandingBackgroundStyle(branding)}>
       {/* Top Bar Contract: 3 clean zones */}
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-[1440px] flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-6 sm:py-4">

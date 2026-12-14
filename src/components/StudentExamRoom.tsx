@@ -27,11 +27,13 @@ import {
   saveExamDraft,
 } from '../lib/offlineStore';
 import { useOnlineStatus } from '../hooks/usePWA';
+import { getBrandingBackgroundStyle } from '../lib/brandingDefaults';
 import { MathText } from './MathText';
-import type { AiProctoringVerdict, Exam, Question, UserProfile } from '../types/cbt';
+import type { AiProctoringVerdict, Exam, Question, SchoolBranding, UserProfile } from '../types/cbt';
 
 interface StudentExamRoomProps {
   user: UserProfile;
+  branding?: SchoolBranding;
   sessionId: string;
   exam: Exam;
   questions: Question[];
@@ -59,6 +61,7 @@ interface StudentExamRoomProps {
 
 export const StudentExamRoom: React.FC<StudentExamRoomProps> = ({
   user,
+  branding,
   sessionId,
   exam,
   questions,
@@ -990,7 +993,10 @@ export const StudentExamRoom: React.FC<StudentExamRoomProps> = ({
     questions.length > 0 ? Math.round((answeredTotal / questions.length) * 100) : 0;
 
   return (
-    <div className="exam-room-protected relative min-h-screen flex flex-col bg-[#F8FAFC] select-none">
+    <div
+      className="exam-room-protected relative min-h-screen flex flex-col select-none"
+      style={getBrandingBackgroundStyle(branding)}
+    >
       {/* Anti-print CSS & Subtle Identity Watermark */}
       <style>{`@media print { .exam-room-protected { display: none !important; } }`}</style>
       <div
