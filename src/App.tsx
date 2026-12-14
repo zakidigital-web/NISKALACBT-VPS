@@ -17,6 +17,7 @@ import {
   MonitorCheck,
   QrCode,
   ShieldCheck,
+  UserCog,
   Users,
   X,
   Bell,
@@ -31,6 +32,7 @@ import { StudentPortal } from './components/StudentPortal';
 import { StudentExamRoom } from './components/StudentExamRoom';
 import { TeacherQuestionBank } from './components/TeacherQuestionBank';
 import { TeacherAnalyticsAndGrading } from './components/TeacherAnalyticsAndGrading';
+import { TeacherProfileDashboard } from './components/TeacherProfileDashboard';
 import { AdminAcademicSetup } from './components/AdminAcademicSetup';
 import { AdminArchiveCenter } from './components/AdminArchiveCenter';
 import { AdminOverviewDashboard } from './components/AdminOverviewDashboard';
@@ -54,6 +56,7 @@ import type {
 
 type NavSection =
   | 'overview'
+  | 'teacher_profile'
   | 'academic'
   | 'branding'
   | 'orchestrator'
@@ -212,7 +215,7 @@ export default function App() {
       setMonitorExamId('all');
       setMonitorGradeFilter('all');
     } else if (loggedUser.role === 'teacher') {
-      setActiveNav('bank');
+      setActiveNav('teacher_profile');
     }
   };
 
@@ -518,7 +521,10 @@ export default function App() {
   }> = [
     {
       groupLabel: 'Ringkasan Utama',
-      items: [{ id: 'overview', label: 'Dashboard Overview', icon: LayoutDashboard, roles: ['admin'] }],
+      items: [
+        { id: 'overview', label: 'Dashboard Overview', icon: LayoutDashboard, roles: ['admin'] },
+        { id: 'teacher_profile', label: 'Dashboard & Profil', icon: UserCog, roles: ['teacher'] },
+      ],
     },
     {
       groupLabel: 'Pelaksanaan Ujian',
@@ -533,8 +539,8 @@ export default function App() {
       groupLabel: 'Simulasi & Dokumen',
       items: [
         { id: 'simulation', label: 'Simulasi & Laporan Uji', icon: FlaskConical, roles: ['admin', 'teacher'] },
-        { id: 'qr_cards', label: 'Cetak Kartu QR', icon: QrCode, roles: ['admin', 'teacher'] },
-        { id: 'documents', label: 'Berita Acara & Laporan', icon: FileText, roles: ['admin', 'teacher'] },
+        { id: 'qr_cards', label: 'Cetak Kartu QR', icon: QrCode, roles: ['admin'] },
+        { id: 'documents', label: 'Berita Acara & Laporan', icon: FileText, roles: ['admin'] },
         { id: 'archive', label: 'Arsip Bank & Ujian', icon: Archive, roles: ['admin', 'teacher'] },
       ],
     },
@@ -559,6 +565,8 @@ export default function App() {
     const p = user.permissions;
     if (!p) return id !== 'academic';
     switch (id) {
+      case 'teacher_profile':
+        return true;
       case 'bank':
         return p.canManageQuestionBank;
       case 'orchestrator':
@@ -569,9 +577,6 @@ export default function App() {
         return p.canGradeAndAnalytics;
       case 'simulation':
         return p.canAccessSimulation;
-      case 'qr_cards':
-      case 'documents':
-        return p.canPrintDocuments;
       case 'archive':
         return p.canManageQuestionBank || p.canManageExams;
       case 'academic':
@@ -661,8 +666,10 @@ export default function App() {
         <div className="border-t border-slate-200 p-4 space-y-2.5">
           <div>
             <p className="text-xs font-bold text-slate-900 truncate">{user.name}</p>
-            <p className="text-[11px] text-slate-500">
-              {user.role === 'admin' ? 'Admin & Proktor Utama' : `Guru ${user.subject}`}
+            <p className="text-[11px] text-slate-500 truncate">
+              {user.role === 'admin'
+                ? 'Admin & Proktor Utama'
+                : `Guru ${user.subject || 'Mata Pelajaran'}`}
             </p>
           </div>
           <button
@@ -847,6 +854,16 @@ export default function App() {
             />
           )}
 
+          {activeNav === 'teacher_profile' && user.role === 'teacher' && (
+            <TeacherProfileDashboard
+              user={user}
+              branding={branding}
+              exams={exams}
+              onProfileUpdated={(updatedTeacher) => setUser(updatedTeacher)}
+              onNavigate={(target) => setActiveNav(target)}
+            />
+          )}
+
           {activeNav === 'academic' && (user.role === 'admin' || user.permissions?.canManageStudents) && (
             <AdminAcademicSetup
               exams={exams}
@@ -943,7 +960,7 @@ export default function App() {
             />
           )}
 
-          {activeNav === 'qr_cards' && (
+          {activeNav === 'qr_cards' && user.role === 'admin' && (
             <AdminDocumentsCenter
               user={user}
               branding={branding}
@@ -954,7 +971,7 @@ export default function App() {
             />
           )}
 
-          {activeNav === 'documents' && (
+          {activeNav === 'documents' && user.role === 'admin' && (
             <AdminDocumentsCenter
               user={user}
               branding={branding}

@@ -1281,6 +1281,22 @@ function seedQuestionBanksFromExams(): void {
   tx();
 }
 
+export function parseTeacherSubjects(raw: unknown): string[] {
+  const parts = Array.isArray(raw)
+    ? raw.map((item) => String(item || '').trim())
+    : String(raw || '')
+        .split(/[,;|]+/)
+        .map((item) => item.trim());
+  const unique: string[] = [];
+  for (const part of parts) {
+    if (!part) continue;
+    if (unique.some((existing) => existing.toLowerCase() === part.toLowerCase())) continue;
+    unique.push(part);
+    if (unique.length >= 2) break;
+  }
+  return unique;
+}
+
 export const DEFAULT_TEACHER_PERMISSIONS: TeacherPermissions = {
   allowedClasses: [],
   onlyOwnSubject: false,
@@ -1291,7 +1307,7 @@ export const DEFAULT_TEACHER_PERMISSIONS: TeacherPermissions = {
   canMonitorLive: true,
   canGradeAndAnalytics: true,
   canAccessSimulation: true,
-  canPrintDocuments: true,
+  canPrintDocuments: false,
 };
 
 export function normalizeTeacherPermissions(raw: unknown): TeacherPermissions {
@@ -1322,13 +1338,14 @@ export function normalizeTeacherPermissions(raw: unknown): TeacherPermissions {
       obj.canAccessSimulation,
       DEFAULT_TEACHER_PERMISSIONS.canAccessSimulation
     ),
-    canPrintDocuments: boolOrDefault(obj.canPrintDocuments, DEFAULT_TEACHER_PERMISSIONS.canPrintDocuments),
+    canPrintDocuments: false,
   };
 }
 
 export function mapUserRow(row: Record<string, unknown>): UserProfile {
   const role = row.role as UserProfile['role'];
   let permissions: TeacherPermissions | undefined;
+  const subjects = role === 'teacher' ? parseTeacherSubjects(row.subject) : undefined;
   if (role === 'teacher') {
     try {
       const parsed = row.permissions_json ? JSON.parse(String(row.permissions_json)) : {};
@@ -1346,7 +1363,8 @@ export function mapUserRow(row: Record<string, unknown>): UserProfile {
     room: String(row.room || ''),
     nisnOrNip: String(row.nisn_or_nip || ''),
     qrCodeToken: String(row.qr_code_token || ''),
-    subject: String(row.subject || ''),
+    subject: subjects ? subjects.join(', ') : String(row.subject || ''),
+    ...(subjects ? { subjects } : {}),
     ...(permissions ? { permissions } : {}),
   };
 }

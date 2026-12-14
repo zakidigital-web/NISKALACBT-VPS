@@ -24,6 +24,7 @@ import {
   mapQuestionRow,
   mapUserRow,
   normalizeTeacherPermissions,
+  parseTeacherSubjects,
 } from './server/database.ts';
 import {
   analyzeProctoringFrame,
@@ -883,6 +884,57 @@ app.post('/api/auth/change-password', requireAuth(), (req: AuthRequest, res) => 
   res.json({ updated: true });
 });
 
+app.patch('/api/auth/profile', requireAuth(['admin', 'teacher']), (req: AuthRequest, res) => {
+  const existing = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user!.id) as
+    | Record<string, unknown>
+    | undefined;
+  if (!existing) {
+    res.status(404).json({ error: 'Akun tidak ditemukan.' });
+    return;
+  }
+
+  const { name, username, nisnOrNip, room } = req.body as Record<string, unknown>;
+  const cleanName = name !== undefined ? String(name).trim() : String(existing.name || '');
+  const cleanUsername =
+    username !== undefined ? String(username).trim() : String(existing.username || '');
+  const cleanNip =
+    nisnOrNip !== undefined ? String(nisnOrNip).trim() : String(existing.nisn_or_nip || '');
+  const cleanRoom = room !== undefined ? String(room).trim() : String(existing.room || '');
+
+  if (!cleanName || !cleanUsername) {
+    res.status(400).json({ error: 'Nama lengkap dan username wajib diisi.' });
+    return;
+  }
+
+  const dup = db
+    .prepare('SELECT id FROM users WHERE username = ? AND id != ?')
+    .get(cleanUsername, req.user!.id);
+  if (dup) {
+    res.status(409).json({ error: `Username "${cleanUsername}" sudah digunakan oleh akun lain.` });
+    return;
+  }
+
+  db.prepare(
+    'UPDATE users SET name = ?, username = ?, nisn_or_nip = ?, room = ? WHERE id = ?'
+  ).run(cleanName, cleanUsername, cleanNip, cleanRoom, req.user!.id);
+
+  const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user!.id) as Record<
+    string,
+    unknown
+  >;
+
+  recordAuditLog({
+    actorId: req.user!.id,
+    actorName: cleanName,
+    actorRole: req.user!.role,
+    category: 'auth',
+    action: 'Memperbarui Identitas Profil Sendiri',
+    targetLabel: cleanUsername,
+  });
+
+  res.json({ user: mapUserRow(updated) });
+});
+
 // ========================
 // Users / Students & School Classes Management (Admin CRUD)
 // ========================
@@ -901,9 +953,11 @@ function teacherCanAccessSubject(user: UserProfile, subject: string, createdBy?:
   if (user.role !== 'teacher') return true;
   if (!getTeacherPerms(user).onlyOwnSubject) return true;
   if (createdBy && createdBy === user.id) return true;
-  const mySub = String(user.subject || '').trim().toLowerCase();
-  if (!mySub) return false;
-  return String(subject || '').trim().toLowerCase() === mySub;
+  const mySubs = parseTeacherSubjects(user.subjects?.length ? user.subjects : user.subject).map((s) =>
+    s.toLowerCase()
+  );
+  if (mySubs.length === 0) return false;
+  return mySubs.includes(String(subject || '').trim().toLowerCase());
 }
 
 app.get('/api/users/students', requireAuth(['admin', 'teacher']), (req: AuthRequest, res) => {
@@ -1600,17 +1654,18 @@ app.get('/api/users/accounts', requireAuth(['admin']), (_req, res) => {
 });
 
 app.post('/api/users/teachers', requireAuth(['admin']), (req, res) => {
-  const { name, username, nisnOrNip, subject, room, password, permissions } = req.body as Record<string, unknown>;
+  const { name, username, nisnOrNip, subject, subjects, room, password, permissions } = req.body as Record<string, unknown>;
   const cleanName = String(name || '').trim();
   const cleanUsername = String(username || nisnOrNip || '').trim();
   const cleanNip = String(nisnOrNip || username || '').trim();
-  const cleanSubject = String(subject || '').trim();
+  const cleanSubjects = parseTeacherSubjects(subjects !== undefined ? subjects : subject);
+  const cleanSubject = cleanSubjects.join(', ');
   const cleanRoom = String(room || 'Ruang Guru').trim();
   const rawPass = String(password || '').trim() || 'guru123';
   const cleanPerms = normalizeTeacherPermissions(permissions);
 
-  if (!cleanName || !cleanUsername || !cleanSubject) {
-    res.status(400).json({ error: 'Nama lengkap guru, username/NIP, dan mata pelajaran wajib diisi.' });
+  if (!cleanName || !cleanUsername || cleanSubjects.length === 0) {
+    res.status(400).json({ error: 'Nama lengkap guru, username/NIP, dan minimal 1 mata pelajaran wajib diisi.' });
     return;
   }
   if (rawPass.length < 6) {
@@ -1650,15 +1705,19 @@ app.patch('/api/users/teachers/:id', requireAuth(['admin']), (req, res) => {
     return;
   }
 
-  const { name, username, nisnOrNip, subject, room, password, permissions } = req.body as Record<string, unknown>;
+  const { name, username, nisnOrNip, subject, subjects, room, password, permissions } = req.body as Record<string, unknown>;
   const cleanName = name !== undefined ? String(name).trim() : String(existing.name);
   const cleanUsername = username !== undefined ? String(username).trim() : String(existing.username);
   const cleanNip = nisnOrNip !== undefined ? String(nisnOrNip).trim() : String(existing.nisn_or_nip);
-  const cleanSubject = subject !== undefined ? String(subject).trim() : String(existing.subject || '');
+  const cleanSubjects =
+    subjects !== undefined || subject !== undefined
+      ? parseTeacherSubjects(subjects !== undefined ? subjects : subject)
+      : parseTeacherSubjects(existing.subject);
+  const cleanSubject = cleanSubjects.join(', ');
   const cleanRoom = room !== undefined ? String(room).trim() : String(existing.room || 'Ruang Guru');
 
-  if (!cleanName || !cleanUsername || !cleanSubject) {
-    res.status(400).json({ error: 'Nama guru, username/NIP, dan mata pelajaran tidak boleh kosong.' });
+  if (!cleanName || !cleanUsername || cleanSubjects.length === 0) {
+    res.status(400).json({ error: 'Nama guru, username/NIP, dan minimal 1 mata pelajaran tidak boleh kosong.' });
     return;
   }
 
@@ -7204,7 +7263,7 @@ app.get('/api/admin/simulations/:id/report', requireAuth(['admin', 'teacher']), 
   });
 });
 
-app.get('/api/admin/minutes-archive', requireAuth(['admin', 'teacher']), (req, res) => {
+app.get('/api/admin/minutes-archive', requireAuth(['admin']), (req, res) => {
   const examId = typeof req.query.examId === 'string' ? req.query.examId.trim() : '';
   const rows = examId
     ? (db
@@ -7237,7 +7296,7 @@ app.get('/api/admin/minutes-archive', requireAuth(['admin', 'teacher']), (req, r
   });
 });
 
-app.post('/api/admin/minutes-archive', requireAuth(['admin', 'teacher']), (req: AuthRequest, res) => {
+app.post('/api/admin/minutes-archive', requireAuth(['admin']), (req: AuthRequest, res) => {
   const {
     examId,
     roomName,
@@ -7350,7 +7409,7 @@ app.post('/api/admin/minutes-archive', requireAuth(['admin', 'teacher']), (req: 
   });
 });
 
-app.delete('/api/admin/minutes-archive/:id', requireAuth(['admin', 'teacher']), (req, res) => {
+app.delete('/api/admin/minutes-archive/:id', requireAuth(['admin']), (req, res) => {
   db.prepare('DELETE FROM exam_minutes_archive WHERE id = ?').run(req.params.id);
   res.json({ deleted: true });
 });

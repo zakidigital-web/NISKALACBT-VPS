@@ -58,7 +58,7 @@ const DEFAULT_TEACHER_PERMISSIONS: TeacherPermissions = {
   canMonitorLive: true,
   canGradeAndAnalytics: true,
   canAccessSimulation: true,
-  canPrintDocuments: true,
+  canPrintDocuments: false,
 };
 
 interface AdminAcademicSetupProps {
@@ -612,6 +612,7 @@ export const AdminAcademicSetup: React.FC<AdminAcademicSetupProps> = ({
   const [tchUsername, setTchUsername] = useState('');
   const [tchNip, setTchNip] = useState('');
   const [tchSubject, setTchSubject] = useState('Matematika');
+  const [tchSubject2, setTchSubject2] = useState('');
   const [tchRoom, setTchRoom] = useState('Ruang Guru');
   const [tchPassword, setTchPassword] = useState('');
   const [tchPermissions, setTchPermissions] = useState<TeacherPermissions>({
@@ -1000,6 +1001,7 @@ export const AdminAcademicSetup: React.FC<AdminAcademicSetupProps> = ({
     setTchUsername('');
     setTchNip('');
     setTchSubject('Matematika');
+    setTchSubject2('');
     setTchRoom('Ruang Guru');
     setTchPassword('');
     setTchPermissions({ ...DEFAULT_TEACHER_PERMISSIONS });
@@ -1011,7 +1013,16 @@ export const AdminAcademicSetup: React.FC<AdminAcademicSetupProps> = ({
     setTchName(tch.name);
     setTchUsername(tch.username);
     setTchNip(tch.nisnOrNip);
-    setTchSubject(tch.subject || '');
+    const parsedSubs = (
+      tch.subjects && tch.subjects.length > 0
+        ? tch.subjects
+        : String(tch.subject || '')
+            .split(/[,;|]+/)
+            .map((s) => s.trim())
+            .filter(Boolean)
+    ).slice(0, 2);
+    setTchSubject(parsedSubs[0] || '');
+    setTchSubject2(parsedSubs[1] || '');
     setTchRoom(tch.room || 'Ruang Guru');
     setTchPassword('');
     setTchPermissions({
@@ -1026,6 +1037,10 @@ export const AdminAcademicSetup: React.FC<AdminAcademicSetupProps> = ({
     setSavingTeacher(true);
     setErrorMsg(null);
     setStatusMsg(null);
+    const combinedSubjects = Array.from(
+      new Set([tchSubject.trim(), tchSubject2.trim()].filter(Boolean))
+    ).slice(0, 2);
+    const combinedSubjectLabel = combinedSubjects.join(', ');
     try {
       if (editingTeacher) {
         await apiFetch(`/api/users/teachers/${editingTeacher.id}`, {
@@ -1034,13 +1049,14 @@ export const AdminAcademicSetup: React.FC<AdminAcademicSetupProps> = ({
             name: tchName.trim(),
             username: tchUsername.trim(),
             nisnOrNip: tchNip.trim() || tchUsername.trim(),
-            subject: tchSubject.trim(),
+            subject: combinedSubjectLabel,
+            subjects: combinedSubjects,
             room: tchRoom.trim() || 'Ruang Guru',
             password: tchPassword.trim() || undefined,
-            permissions: tchPermissions,
+            permissions: { ...tchPermissions, canPrintDocuments: false },
           }),
         });
-        setStatusMsg(`Data guru ${tchName.trim()} (${tchSubject.trim()}) berhasil diperbarui.`);
+        setStatusMsg(`Data guru ${tchName.trim()} (${combinedSubjectLabel}) berhasil diperbarui.`);
       } else {
         const res = await apiFetch<{ teacher: UserProfile }>('/api/users/teachers', {
           method: 'POST',
@@ -1048,10 +1064,11 @@ export const AdminAcademicSetup: React.FC<AdminAcademicSetupProps> = ({
             name: tchName.trim(),
             username: tchUsername.trim(),
             nisnOrNip: tchNip.trim() || tchUsername.trim(),
-            subject: tchSubject.trim(),
+            subject: combinedSubjectLabel,
+            subjects: combinedSubjects,
             room: tchRoom.trim() || 'Ruang Guru',
             password: tchPassword.trim() || 'guru123',
-            permissions: tchPermissions,
+            permissions: { ...tchPermissions, canPrintDocuments: false },
           }),
         });
         setStatusMsg(
@@ -3675,29 +3692,42 @@ export const AdminAcademicSetup: React.FC<AdminAcademicSetupProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">
-                    Mata Pelajaran
+                    Mata Pelajaran 1 (Wajib)
                   </label>
                   <input
                     type="text"
                     value={tchSubject}
                     onChange={(e) => setTchSubject(e.target.value)}
-                    placeholder="Matematika / IPA / Bahasa Inggris"
+                    placeholder="Contoh: Matematika"
                     required
                     className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">
-                    Ruang / Lab
+                    Mata Pelajaran 2 (Opsional · Maks. 2 Mapel)
                   </label>
                   <input
                     type="text"
-                    value={tchRoom}
-                    onChange={(e) => setTchRoom(e.target.value)}
-                    placeholder="Ruang Guru"
+                    value={tchSubject2}
+                    onChange={(e) => setTchSubject2(e.target.value)}
+                    placeholder="Contoh: IPA Terpadu (kosongkan jika 1 mapel)"
                     className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Ruang / Lab
+                </label>
+                <input
+                  type="text"
+                  value={tchRoom}
+                  onChange={(e) => setTchRoom(e.target.value)}
+                  placeholder="Ruang Guru"
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
+                />
               </div>
 
               <div>
@@ -3728,7 +3758,6 @@ export const AdminAcademicSetup: React.FC<AdminAcademicSetupProps> = ({
                     { key: 'canMonitorLive', label: 'Akses Pemantauan Live' },
                     { key: 'canGradeAndAnalytics', label: 'Akses Nilai & Koreksi' },
                     { key: 'canAccessSimulation', label: 'Akses Simulasi & Laporan' },
-                    { key: 'canPrintDocuments', label: 'Cetak Kartu QR & Berita Acara' },
                     { key: 'canResetExamSessions', label: 'Reset / Buka Kunci Sesi Ujian' },
                     { key: 'canManageStudents', label: 'Kelola & Reset Sandi Siswa' },
                   ].map((perm) => (

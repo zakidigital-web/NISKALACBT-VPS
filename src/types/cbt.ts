@@ -30,6 +30,7 @@ export interface UserProfile {
   nisnOrNip: string;
   qrCodeToken: string;
   subject?: string;
+  subjects?: string[];
   permissions?: TeacherPermissions;
 }
 
