@@ -128,6 +128,9 @@ export const TeacherQuestionBank: React.FC<TeacherQuestionBankProps> = ({
   const [aiDifficulty, setAiDifficulty] = useState<'mudah' | 'sedang' | 'sukar'>('sedang');
   const [aiCount, setAiCount] = useState(2);
   const [aiIncludeImages, setAiIncludeImages] = useState(false);
+  const [aiImageStyle, setAiImageStyle] = useState<
+    'auto' | 'diagram_2d' | 'isometric_3d' | 'caricature' | 'infographic' | 'sketch'
+  >('auto');
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiPreview, setAiPreview] = useState<Array<Partial<Question>>>([]);
 
@@ -679,6 +682,7 @@ export const TeacherQuestionBank: React.FC<TeacherQuestionBankProps> = ({
             difficulty: aiDifficulty,
             count: Math.max(1, Math.min(20, Number(aiCount) || 2)),
             includeImages: aiIncludeImages,
+            imageStyle: aiIncludeImages ? aiImageStyle : undefined,
           }),
         }
       );
@@ -1853,33 +1857,77 @@ export const TeacherQuestionBank: React.FC<TeacherQuestionBankProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-              <label className="inline-flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={aiIncludeImages}
-                  onChange={(e) => setAiIncludeImages(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-[#1D4ED8]"
-                />
-                <span>
-                  <strong className="text-[#0F294D]">Sertakan Soal Bergambar (Diagram/Ilustrasi SVG)</strong>
-                  <span className="block text-[11px] text-slate-500">
-                    AI otomatis membuat ilustrasi diagram/bangun/grafik yang cocok dengan soal dan penjelasannya.
+            <div className="space-y-3 pt-1">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <label className="inline-flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={aiIncludeImages}
+                    onChange={(e) => setAiIncludeImages(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-[#1D4ED8]"
+                  />
+                  <span>
+                    <strong className="text-[#0F294D]">Sertakan Soal Bergambar (Ilustrasi SVG)</strong>
+                    <span className="block text-[11px] text-slate-500">
+                      AI otomatis membuat ilustrasi gambar yang cocok dengan soal dan penjelasannya.
+                    </span>
                   </span>
-                </span>
-              </label>
-              <button
-                type="submit"
-                disabled={aiGenerating}
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#1E40AF] cursor-pointer disabled:opacity-60 shrink-0"
-              >
-                {aiGenerating ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Sparkles className="h-4 w-4" />
-                )}
-                {aiGenerating ? 'Menyusun Soal AI...' : 'Buat Draf Soal AI'}
-              </button>
+                </label>
+                <button
+                  type="submit"
+                  disabled={aiGenerating}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#1E40AF] cursor-pointer disabled:opacity-60 shrink-0"
+                >
+                  {aiGenerating ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-4 w-4" />
+                  )}
+                  {aiGenerating ? 'Menyusun Soal AI...' : 'Buat Draf Soal AI'}
+                </button>
+              </div>
+
+              {aiIncludeImages && (
+                <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3.5 space-y-2">
+                  <p className="text-xs font-semibold text-[#0F294D]">
+                    Pilih Model / Gaya Gambar AI
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                    {[
+                      { id: 'auto', label: 'Otomatis', desc: 'Sesuai materi' },
+                      { id: 'diagram_2d', label: '2D Datar', desc: 'Diagram & grafik' },
+                      { id: 'isometric_3d', label: '3D Isometrik', desc: 'Shading & volume' },
+                      { id: 'caricature', label: 'Karikatur', desc: 'Kartun edukatif' },
+                      { id: 'infographic', label: 'Infografis', desc: 'Bagan & alur' },
+                      { id: 'sketch', label: 'Sketsa', desc: 'Blueprint / pensil' },
+                    ].map((styleOpt) => (
+                      <button
+                        key={styleOpt.id}
+                        type="button"
+                        onClick={() =>
+                          setAiImageStyle(
+                            styleOpt.id as
+                              | 'auto'
+                              | 'diagram_2d'
+                              | 'isometric_3d'
+                              | 'caricature'
+                              | 'infographic'
+                              | 'sketch'
+                          )
+                        }
+                        className={`rounded-lg border px-2.5 py-2 text-left transition-colors cursor-pointer ${
+                          aiImageStyle === styleOpt.id
+                            ? 'border-[#1D4ED8] bg-white text-[#0F294D] shadow-xs ring-1 ring-[#1D4ED8]'
+                            : 'border-slate-200 bg-white/70 text-slate-600 hover:border-blue-300'
+                        }`}
+                      >
+                        <span className="block text-xs font-bold">{styleOpt.label}</span>
+                        <span className="block text-[10px] text-slate-500">{styleOpt.desc}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </form>
 

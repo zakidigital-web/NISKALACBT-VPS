@@ -3888,7 +3888,7 @@ app.delete('/api/questions/:id', requireAuth(['admin', 'teacher']), (req, res) =
 // ========================
 app.post('/api/ai/generate-questions', requireAuth(['admin', 'teacher']), async (req, res) => {
   try {
-    const { subject, gradeLevel, topic, questionType, difficulty, count, includeImages } = req.body as {
+    const { subject, gradeLevel, topic, questionType, difficulty, count, includeImages, imageStyle } = req.body as {
       subject: string;
       gradeLevel: string;
       topic: string;
@@ -3896,6 +3896,7 @@ app.post('/api/ai/generate-questions', requireAuth(['admin', 'teacher']), async 
       difficulty: 'mudah' | 'sedang' | 'sukar';
       count: number;
       includeImages?: boolean;
+      imageStyle?: string;
     };
 
     if (!subject || !topic) {
@@ -3911,6 +3912,7 @@ app.post('/api/ai/generate-questions', requireAuth(['admin', 'teacher']), async 
       difficulty: difficulty || 'sedang',
       count: count || 2,
       includeImages: Boolean(includeImages),
+      imageStyle: typeof imageStyle === 'string' ? imageStyle : 'auto',
     });
 
     res.json({ questions: generated });

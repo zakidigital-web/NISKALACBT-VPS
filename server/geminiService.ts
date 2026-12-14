@@ -741,9 +741,27 @@ export async function generateSmpQuestions(params: {
   difficulty: 'mudah' | 'sedang' | 'sukar';
   count: number;
   includeImages?: boolean;
+  imageStyle?: string;
 }): Promise<Array<Partial<Question>>> {
   const routing = getAiRoutingConfig();
   const safeCount = Math.max(1, Math.min(20, Number(params.count) || 2));
+
+  const imageStyleGuides: Record<string, string> = {
+    diagram_2d:
+      'Gaya Visual 2D Datar & Diagram Edukatif: gambar vektor 2D datar yang bersih, garis tegas, warna kontras edukatif, tanpa efek 3D berlebih, dengan label angka/huruf yang jelas.',
+    isometric_3d:
+      'Gaya Visual 3D / Isometrik: gambar perspektif/isometrik 3D dengan <defs> linearGradient/radialGradient, shading sisi gelap-terang, dan bayangan lembut agar objek tampak bervolume dan nyata.',
+    caricature:
+      'Gaya Visual Karikatur / Kartun Edukatif: ilustrasi kartun/karikatur ekspresif bergaya komik pendidikan dengan karakter atau objek berproporsi karikatural, garis outline tebal, warna cerah, dan balon/label konteks.',
+    infographic:
+      'Gaya Visual Infografis / Bagan Alur: susunan kotak info, ikon skematis, panah alur, dan badge angka/poin yang terstruktur rapi.',
+    sketch:
+      'Gaya Visual Sketsa / Blueprint: tampilan sketsa pensil atau cetak biru teknik dengan garis bantu tipis/putus-putus dan anotasi dimensi.',
+    auto:
+      'Gaya Visual Otomatis: pilih gaya ilustrasi SVG yang paling sesuai dengan materi (diagram 2D, isometrik 3D, kartun/karikatur kontekstual, atau infografis).',
+  };
+  const chosenStyleGuide =
+    imageStyleGuides[String(params.imageStyle || 'auto')] || imageStyleGuides.auto;
 
   const typeGuide: Record<QuestionType, string> = {
     single_choice:
@@ -768,7 +786,7 @@ export async function generateSmpQuestions(params: {
     `Format Soal: ${typeGuide[params.questionType]}\n` +
     `Sertakan juga field "explanation" berisi pembahasan singkat, logis, dan sesuai konten soal.` +
     (params.includeImages
-      ? `\nWAJIB Soal Bergambar: Untuk setiap soal, sertakan field "imageSvg" berupa kode SVG edukatif yang valid (<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 260" width="480" height="260">...</svg>) berisi diagram, bangun datar/ruang, grafik, rangkaian, atau ilustrasi berlabel jelas yang angka/labelnya COCOK PERSIS dengan pertanyaan dan pembahasan.`
+      ? `\nWAJIB Soal Bergambar: Untuk setiap soal, sertakan field "imageSvg" berupa kode SVG edukatif yang valid (<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 260" width="480" height="260">...</svg>) yang angka/labelnya COCOK PERSIS dengan pertanyaan dan pembahasan. ${chosenStyleGuide}`
       : '');
 
   let rawText = '[]';
