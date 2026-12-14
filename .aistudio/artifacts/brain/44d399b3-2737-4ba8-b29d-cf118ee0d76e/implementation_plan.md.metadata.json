@@ -1,0 +1,6 @@
+{
+  "summary": "Rencana implementasi lengkap untuk Niskala CBT SMP — platform ujian berbasis komputer berkeamanan tinggi untuk SMP yang mengimprovisasi seluruh fitur CBTSchool dengan AI Proctoring kamera real-time (Gemini Vision), anti-cheat 3-tahap, enkripsi end-to-end RSA-OAEP + AES-256-GCM, mode offline PWA dengan sinkronisasi otomatis, dasbor pemantauan cloud real-time berbasis WebSocket, analitik guru & ekspor PDF/Excel, notifikasi nilai siswa, serta integrasi REST API & Webhook LMS.",
+  "updatedAt": "2026-12-04T03:39:39.993550059Z",
+  "requestFeedback": true,
+  "userFacing": true
+}

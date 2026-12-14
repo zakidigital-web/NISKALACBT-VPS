@@ -1,0 +1,6 @@
+{
+  "name": "Niskala CBT SMP",
+  "description": "Aplikasi ujian berbasis komputer (CBT) berkeamanan tinggi untuk SMP dengan AI Proctoring kamera real-time, anti-cheat 3 tahap, enkripsi end-to-end, mode offline PWA dengan sinkronisasi otomatis, dasbor pemantauan cloud real-time, analitik guru, ekspor PDF/Excel, dan integrasi API LMS.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
