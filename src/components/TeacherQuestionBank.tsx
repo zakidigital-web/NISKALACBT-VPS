@@ -1204,14 +1204,20 @@ export const TeacherQuestionBank: React.FC<TeacherQuestionBankProps> = ({
               <span>
                 <strong>Paket Soal Diarsipkan:</strong> Paket ini tidak muncul di daftar pilihan Manajemen Ujian sampai dipulihkan.
               </span>
-              <button
-                type="button"
-                onClick={() => void handleToggleArchiveBank()}
-                className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-semibold text-[#0F294D] hover:bg-amber-100 whitespace-nowrap cursor-pointer self-start sm:self-auto"
-              >
-                <ArchiveRestore className="h-3.5 w-3.5" />
-                Pulihkan Paket
-              </button>
+              {canManageSelected ? (
+                <button
+                  type="button"
+                  onClick={() => void handleToggleArchiveBank()}
+                  className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-semibold text-[#0F294D] hover:bg-amber-100 whitespace-nowrap cursor-pointer self-start sm:self-auto"
+                >
+                  <ArchiveRestore className="h-3.5 w-3.5" />
+                  Pulihkan Paket
+                </button>
+              ) : (
+                <span className="text-[11px] font-medium text-amber-800">
+                  Hanya pembuat paket atau admin yang dapat memulihkan.
+                </span>
+              )}
             </div>
           )}
 

@@ -15,15 +15,21 @@ import type { Exam, QuestionBank } from '../types/cbt';
 
 interface AdminArchiveCenterProps {
   exams: Exam[];
+  currentUserId?: string;
+  userRole?: 'admin' | 'teacher' | 'student';
   onExamsChanged: () => void;
   onRestoreBankNavigate?: (bankId: string) => void;
 }
 
 export const AdminArchiveCenter: React.FC<AdminArchiveCenterProps> = ({
   exams,
+  currentUserId,
+  userRole = 'admin',
   onExamsChanged,
   onRestoreBankNavigate,
 }) => {
+  const canManageItem = (createdBy?: string | null) =>
+    userRole === 'admin' || Boolean(currentUserId && createdBy && createdBy === currentUserId);
   const [activeTab, setActiveTab] = useState<'banks' | 'exams'>('banks');
   const [banks, setBanks] = useState<QuestionBank[]>([]);
   const [loadingBanks, setLoadingBanks] = useState(true);
@@ -292,37 +298,45 @@ export const AdminArchiveCenter: React.FC<AdminArchiveCenterProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    disabled={busyId === bank.id}
-                    onClick={() => void handleRestoreBank(bank)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 cursor-pointer disabled:opacity-50"
-                  >
-                    <ArchiveRestore className="h-3.5 w-3.5" />
-                    Pulihkan
-                  </button>
-                  {onRestoreBankNavigate && (
-                    <button
-                      type="button"
-                      disabled={busyId === bank.id}
-                      onClick={async () => {
-                        await handleRestoreBank(bank);
-                        onRestoreBankNavigate(bank.id);
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-[#1D4ED8] hover:bg-blue-100 cursor-pointer disabled:opacity-50"
-                    >
-                      Pulihkan &amp; Buka
-                    </button>
+                  {canManageItem(bank.createdBy) ? (
+                    <>
+                      <button
+                        type="button"
+                        disabled={busyId === bank.id}
+                        onClick={() => void handleRestoreBank(bank)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 cursor-pointer disabled:opacity-50"
+                      >
+                        <ArchiveRestore className="h-3.5 w-3.5" />
+                        Pulihkan
+                      </button>
+                      {onRestoreBankNavigate && (
+                        <button
+                          type="button"
+                          disabled={busyId === bank.id}
+                          onClick={async () => {
+                            await handleRestoreBank(bank);
+                            onRestoreBankNavigate(bank.id);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-[#1D4ED8] hover:bg-blue-100 cursor-pointer disabled:opacity-50"
+                        >
+                          Pulihkan &amp; Buka
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={busyId === bank.id}
+                        onClick={() => void handleDeleteBank(bank)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-[#B91C1C] hover:bg-red-50 cursor-pointer disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Hapus Permanen
+                      </button>
+                    </>
+                  ) : (
+                    <span className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-medium text-slate-500">
+                      Milik Admin / Guru Lain
+                    </span>
                   )}
-                  <button
-                    type="button"
-                    disabled={busyId === bank.id}
-                    onClick={() => void handleDeleteBank(bank)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-[#B91C1C] hover:bg-red-50 cursor-pointer disabled:opacity-50"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Hapus Permanen
-                  </button>
                 </div>
               </div>
             ))
@@ -365,24 +379,34 @@ export const AdminArchiveCenter: React.FC<AdminArchiveCenterProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    disabled={busyId === exam.id}
-                    onClick={() => void handleRestoreExam(exam)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 cursor-pointer disabled:opacity-50"
-                  >
-                    <ArchiveRestore className="h-3.5 w-3.5" />
-                    Pulihkan Ujian
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busyId === exam.id}
-                    onClick={() => void handleDeleteExam(exam)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-[#B91C1C] hover:bg-red-50 cursor-pointer disabled:opacity-50"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Hapus Permanen
-                  </button>
+                  {canManageItem(exam.createdBy) ? (
+                    <>
+                      <button
+                        type="button"
+                        disabled={busyId === exam.id}
+                        onClick={() => void handleRestoreExam(exam)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 cursor-pointer disabled:opacity-50"
+                      >
+                        <ArchiveRestore className="h-3.5 w-3.5" />
+                        Pulihkan Ujian
+                      </button>
+                      {userRole === 'admin' && (
+                        <button
+                          type="button"
+                          disabled={busyId === exam.id}
+                          onClick={() => void handleDeleteExam(exam)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-[#B91C1C] hover:bg-red-50 cursor-pointer disabled:opacity-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Hapus Permanen
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <span className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-medium text-slate-500">
+                      Milik Admin / Guru Lain
+                    </span>
+                  )}
                 </div>
               </div>
             ))

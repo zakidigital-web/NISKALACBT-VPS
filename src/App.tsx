@@ -996,6 +996,8 @@ export default function App() {
           {activeNav === 'archive' && (user.role === 'admin' || user.permissions?.canManageQuestionBank || user.permissions?.canManageExams) && (
             <AdminArchiveCenter
               exams={exams}
+              currentUserId={user.id}
+              userRole={user.role}
               onExamsChanged={() => void loadExams()}
               onRestoreBankNavigate={(bankId) => {
                 setPreselectedBankId(bankId);

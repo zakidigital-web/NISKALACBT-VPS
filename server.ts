@@ -3861,16 +3861,28 @@ app.post('/api/exams/:id/questions/import', requireAuth(['admin', 'teacher']), (
   res.status(201).json({ importedCount: insertedIds.length });
 });
 
-app.patch('/api/questions/:id/archive', requireAuth(['admin', 'teacher']), (req, res) => {
+app.patch('/api/questions/:id/archive', requireAuth(['admin', 'teacher']), (req: AuthRequest, res) => {
   const questionId = req.params.id;
-  const archived = Boolean((req.body as { archived?: boolean }).archived);
-  const result = db
-    .prepare('UPDATE questions SET archived = ? WHERE id = ?')
-    .run(archived ? 1 : 0, questionId);
-  if (result.changes === 0) {
+  const existing = db
+    .prepare(
+      `SELECT q.id, e.created_by AS exam_created_by
+       FROM questions q
+       LEFT JOIN exams e ON e.id = q.exam_id
+       WHERE q.id = ?`
+    )
+    .get(questionId) as { id: string; exam_created_by?: string | null } | undefined;
+  if (!existing) {
     res.status(404).json({ error: 'Butir soal tidak ditemukan.' });
     return;
   }
+  if (req.user!.role !== 'admin' && String(existing.exam_created_by || '') !== req.user!.id) {
+    res.status(403).json({
+      error: 'Hanya pembuat soal/ujian atau admin yang dapat mengarsipkan atau memulihkan soal ini.',
+    });
+    return;
+  }
+  const archived = Boolean((req.body as { archived?: boolean }).archived);
+  db.prepare('UPDATE questions SET archived = ? WHERE id = ?').run(archived ? 1 : 0, questionId);
   const updated = db.prepare('SELECT * FROM questions WHERE id = ?').get(questionId) as Record<
     string,
     unknown
@@ -3878,8 +3890,27 @@ app.patch('/api/questions/:id/archive', requireAuth(['admin', 'teacher']), (req,
   res.json({ question: mapQuestionRow(updated, true) });
 });
 
-app.delete('/api/questions/:id', requireAuth(['admin', 'teacher']), (req, res) => {
-  db.prepare('DELETE FROM questions WHERE id = ?').run(req.params.id);
+app.delete('/api/questions/:id', requireAuth(['admin', 'teacher']), (req: AuthRequest, res) => {
+  const questionId = req.params.id;
+  const existing = db
+    .prepare(
+      `SELECT q.id, e.created_by AS exam_created_by
+       FROM questions q
+       LEFT JOIN exams e ON e.id = q.exam_id
+       WHERE q.id = ?`
+    )
+    .get(questionId) as { id: string; exam_created_by?: string | null } | undefined;
+  if (!existing) {
+    res.status(404).json({ error: 'Butir soal tidak ditemukan.' });
+    return;
+  }
+  if (req.user!.role !== 'admin' && String(existing.exam_created_by || '') !== req.user!.id) {
+    res.status(403).json({
+      error: 'Hanya pembuat soal/ujian atau admin yang dapat menghapus soal ini.',
+    });
+    return;
+  }
+  db.prepare('DELETE FROM questions WHERE id = ?').run(questionId);
   res.json({ deleted: true });
 });
 
