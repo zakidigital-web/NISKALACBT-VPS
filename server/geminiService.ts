@@ -121,6 +121,26 @@ const PROVIDER_CATALOG: ProviderDefinition[] = [
     protocol: 'openai_compatible',
   },
   {
+    id: 'apimurah',
+    name: 'APIMurah (apimurah.com)',
+    vendor: 'apimurah.com',
+    envVarName: 'APIMURAH_API_KEY',
+    supportsVision: true,
+    defaultModel: 'gemini-3.8-flash',
+    models: [
+      { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (Cepat & Vision)', vision: true },
+      { id: 'deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash (Hemat & Cepat)', vision: false },
+      { id: 'qwen4-max', label: 'Qwen 4 Max (Penalaran Tinggi)', vision: false },
+      { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5 (Vision)', vision: true },
+      { id: 'gpt-6-luna', label: 'GPT-6 Luna (Vision)', vision: true },
+      { id: 'kimi-k3.1-pro', label: 'Kimi K3.1 Pro', vision: false },
+    ],
+    description:
+      'Gateway AI multi-model Indonesia (https://apimurah.com/v1) yang kompatibel dengan OpenAI Chat Completions.',
+    baseUrl: 'https://apimurah.com/v1',
+    protocol: 'openai_compatible',
+  },
+  {
     id: 'custom_openai',
     name: 'Custom OpenAI-Compatible Endpoint',
     vendor: 'Instansi / Mandiri',
@@ -271,6 +291,9 @@ function getProviderSecretDetails(id: AiProviderId): {
       break;
     case 'openrouter':
       envKey = read('OPENROUTER_API_KEY');
+      break;
+    case 'apimurah':
+      envKey = read('APIMURAH_API_KEY');
       break;
     case 'custom_openai': {
       const url = read('CUSTOM_AI_BASE_URL');

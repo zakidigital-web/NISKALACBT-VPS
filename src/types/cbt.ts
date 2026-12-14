@@ -364,6 +364,7 @@ export type AiProviderId =
   | 'groq'
   | 'deepseek'
   | 'openrouter'
+  | 'apimurah'
   | 'custom_openai';
 
 export interface AiProviderStatus {
