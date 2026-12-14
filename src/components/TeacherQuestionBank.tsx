@@ -10,6 +10,7 @@ import {
   FileSpreadsheet,
   FileText,
   Image as ImageIcon,
+  Loader2,
   Lock,
   Pencil,
   Plus,
@@ -126,6 +127,7 @@ export const TeacherQuestionBank: React.FC<TeacherQuestionBankProps> = ({
   const [aiType, setAiType] = useState<QuestionType>('single_choice');
   const [aiDifficulty, setAiDifficulty] = useState<'mudah' | 'sedang' | 'sukar'>('sedang');
   const [aiCount, setAiCount] = useState(2);
+  const [aiIncludeImages, setAiIncludeImages] = useState(false);
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiPreview, setAiPreview] = useState<Array<Partial<Question>>>([]);
 
@@ -667,6 +669,7 @@ export const TeacherQuestionBank: React.FC<TeacherQuestionBankProps> = ({
             questionType: aiType,
             difficulty: aiDifficulty,
             count: Math.max(1, Math.min(20, Number(aiCount) || 2)),
+            includeImages: aiIncludeImages,
           }),
         }
       );
@@ -1388,9 +1391,10 @@ export const TeacherQuestionBank: React.FC<TeacherQuestionBankProps> = ({
                       </div>
                     )}
 
-                    {q.type === 'essay' && q.rubric && (
-                      <p className="text-xs text-slate-500 pt-1">
-                        <strong>Rubrik:</strong> <MathText text={q.rubric} />
+                    {q.rubric && (
+                      <p className="text-xs text-slate-600 pt-1">
+                        <strong>{q.type === 'essay' ? 'Rubrik:' : 'Pembahasan:'}</strong>{' '}
+                        <MathText text={q.rubric} />
                       </p>
                     )}
                   </div>
@@ -1825,17 +1829,57 @@ export const TeacherQuestionBank: React.FC<TeacherQuestionBankProps> = ({
               </div>
             </div>
 
-            <div className="flex justify-end">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+              <label className="inline-flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={aiIncludeImages}
+                  onChange={(e) => setAiIncludeImages(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-[#1D4ED8]"
+                />
+                <span>
+                  <strong className="text-[#0F294D]">Sertakan Soal Bergambar (Diagram/Ilustrasi SVG)</strong>
+                  <span className="block text-[11px] text-slate-500">
+                    AI otomatis membuat ilustrasi diagram/bangun/grafik yang cocok dengan soal dan penjelasannya.
+                  </span>
+                </span>
+              </label>
               <button
                 type="submit"
                 disabled={aiGenerating}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#1D4ED8] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#1E40AF] cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#1E40AF] cursor-pointer disabled:opacity-60 shrink-0"
               >
-                <Sparkles className="h-4 w-4" />
+                {aiGenerating ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Sparkles className="h-4 w-4" />
+                )}
                 {aiGenerating ? 'Menyusun Soal AI...' : 'Buat Draf Soal AI'}
               </button>
             </div>
           </form>
+
+          {aiGenerating && (
+            <div className="rounded-xl border border-blue-200 bg-[#EFF6FF] p-5 space-y-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#1D4ED8] text-white shrink-0">
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-[#0F294D]">
+                    Sedang menyusun {aiCount} soal {selectedBank?.subject || ''} ({aiGrade})
+                    {aiIncludeImages ? ' beserta ilustrasi gambar...' : '...'}
+                  </p>
+                  <p className="text-xs text-slate-600">
+                    AI sedang merangkai naskah soal, opsi jawaban, kunci, dan pembahasan. Estimasi 5–25 detik tergantung jumlah soal.
+                  </p>
+                </div>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-blue-200/80">
+                <div className="h-full w-1/2 animate-pulse rounded-full bg-[#1D4ED8]" />
+              </div>
+            </div>
+          )}
 
           {aiPreview.length > 0 && (
             <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
@@ -1867,6 +1911,16 @@ export const TeacherQuestionBank: React.FC<TeacherQuestionBankProps> = ({
                         <div className="font-semibold text-slate-900">
                           {i + 1}. <MathText text={item.prompt} />
                         </div>
+
+                        {item.imageUrl && (
+                          <div className="max-w-md overflow-hidden rounded-lg border border-slate-200 bg-white p-2.5">
+                            <img
+                              src={item.imageUrl}
+                              alt={`Ilustrasi AI soal #${i + 1}`}
+                              className="max-h-56 w-full object-contain rounded"
+                            />
+                          </div>
+                        )}
 
                         {(item.type === 'single_choice' || item.type === 'complex_choice') &&
                           Array.isArray(item.options) &&
@@ -1952,9 +2006,11 @@ export const TeacherQuestionBank: React.FC<TeacherQuestionBankProps> = ({
                             </div>
                           )}
 
-                        {item.type === 'essay' && item.rubric && (
+                        {item.rubric && (
                           <div className="ml-4 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-                            <span className="font-semibold text-slate-800">Rubrik: </span>
+                            <span className="font-semibold text-slate-800">
+                              {item.type === 'essay' ? 'Rubrik Penilaian: ' : 'Penjelasan / Pembahasan: '}
+                            </span>
                             <MathText text={item.rubric} />
                           </div>
                         )}

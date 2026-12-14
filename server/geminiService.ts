@@ -717,6 +717,22 @@ export async function analyzeProctoringFrame(base64DataUrl: string): Promise<AiP
   };
 }
 
+function sanitizeGeneratedSvg(rawSvg: unknown): string | null {
+  if (typeof rawSvg !== 'string') return null;
+  const trimmed = rawSvg.trim();
+  const match = trimmed.match(/<svg[\s\S]*<\/svg>/i);
+  if (!match) return null;
+  let svg = match[0];
+  if (/<script|foreignobject|javascript:|\son[a-z]+\s*=/i.test(svg)) {
+    return null;
+  }
+  if (!/\bxmlns\s*=/.test(svg)) {
+    svg = svg.replace(/^<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+  }
+  if (svg.length > 150_000) return null;
+  return `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`;
+}
+
 export async function generateSmpQuestions(params: {
   subject: string;
   gradeLevel: string;
@@ -724,6 +740,7 @@ export async function generateSmpQuestions(params: {
   questionType: QuestionType;
   difficulty: 'mudah' | 'sedang' | 'sukar';
   count: number;
+  includeImages?: boolean;
 }): Promise<Array<Partial<Question>>> {
   const routing = getAiRoutingConfig();
   const safeCount = Math.max(1, Math.min(20, Number(params.count) || 2));
@@ -748,7 +765,11 @@ export async function generateSmpQuestions(params: {
     `Jenjang/Kelas: ${params.gradeLevel}\n` +
     `Topik Materi: ${params.topic}\n` +
     `Tingkat Kesukaran: ${params.difficulty}\n` +
-    `Format Soal: ${typeGuide[params.questionType]}`;
+    `Format Soal: ${typeGuide[params.questionType]}\n` +
+    `Sertakan juga field "explanation" berisi pembahasan singkat, logis, dan sesuai konten soal.` +
+    (params.includeImages
+      ? `\nWAJIB Soal Bergambar: Untuk setiap soal, sertakan field "imageSvg" berupa kode SVG edukatif yang valid (<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 260" width="480" height="260">...</svg>) berisi diagram, bangun datar/ruang, grafik, rangkaian, atau ilustrasi berlabel jelas yang angka/labelnya COCOK PERSIS dengan pertanyaan dan pembahasan.`
+      : '');
 
   let rawText = '[]';
 
@@ -761,8 +782,13 @@ export async function generateSmpQuestions(params: {
       prompt: { type: Type.STRING },
       topic: { type: Type.STRING },
       points: { type: Type.INTEGER },
+      explanation: { type: Type.STRING },
     };
-    const requiredFields = ['prompt', 'topic', 'points'];
+    const requiredFields = ['prompt', 'topic', 'points', 'explanation'];
+    if (params.includeImages) {
+      itemProperties.imageSvg = { type: Type.STRING };
+      requiredFields.push('imageSvg');
+    }
 
     if (params.questionType === 'single_choice' || params.questionType === 'complex_choice') {
       itemProperties.options = {
@@ -848,7 +874,8 @@ export async function generateSmpQuestions(params: {
       providerId: routing.questionGenProvider,
       model: routing.questionGenModel,
       systemInstruction:
-        'Anda adalah penyusun soal profesional SMP Indonesia. Kembalikan HANYA JSON Array berisi objek dengan field: prompt, topic, points, options ([{id,label,text}]), correctChoice, correctChoices, statements ([{id,text,correct}]), matchingPairs ([{id,left,right}]), rubric.',
+        'Anda adalah penyusun soal profesional SMP Indonesia. Kembalikan HANYA JSON Array berisi objek dengan field: prompt, topic, points, explanation, options ([{id,label,text}]), correctChoice, correctChoices, statements ([{id,text,correct}]), matchingPairs ([{id,left,right}]), rubric' +
+        (params.includeImages ? ', imageSvg (kode SVG edukatif viewBox="0 0 480 260" tanpa script).' : '.'),
       userPrompt,
     });
   }
@@ -862,9 +889,11 @@ export async function generateSmpQuestions(params: {
     const base: Partial<Question> = {
       type: params.questionType,
       prompt: String(item.prompt || ''),
+      imageUrl: params.includeImages ? sanitizeGeneratedSvg(item.imageSvg) : null,
       topic: String(item.topic || params.topic),
       difficulty: params.difficulty,
       points: Math.max(5, Math.min(30, Number(item.points) || 15)),
+      ...(item.explanation ? { rubric: String(item.explanation).trim() } : {}),
     };
 
     if (params.questionType === 'single_choice') {

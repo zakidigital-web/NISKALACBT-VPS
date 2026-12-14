@@ -337,9 +337,20 @@ function sanitizeQuestionImageUrl(raw: unknown): string | null {
   }
   if (
     trimmed.length <= 2_000_000 &&
-    /^data:image\/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=\s]+$/.test(trimmed)
+    /^data:image\/(png|jpeg|jpg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=\s]+$/.test(trimmed)
   ) {
-    return trimmed.replace(/\s+/g, '');
+    const clean = trimmed.replace(/\s+/g, '');
+    if (clean.startsWith('data:image/svg+xml;base64,')) {
+      try {
+        const decoded = Buffer.from(clean.slice('data:image/svg+xml;base64,'.length), 'base64').toString('utf8');
+        if (/<script|foreignobject|javascript:|\son[a-z]+\s*=/i.test(decoded)) {
+          return null;
+        }
+      } catch {
+        return null;
+      }
+    }
+    return clean;
   }
   return null;
 }
@@ -3789,13 +3800,14 @@ app.delete('/api/questions/:id', requireAuth(['admin', 'teacher']), (req, res) =
 // ========================
 app.post('/api/ai/generate-questions', requireAuth(['admin', 'teacher']), async (req, res) => {
   try {
-    const { subject, gradeLevel, topic, questionType, difficulty, count } = req.body as {
+    const { subject, gradeLevel, topic, questionType, difficulty, count, includeImages } = req.body as {
       subject: string;
       gradeLevel: string;
       topic: string;
       questionType: 'single_choice' | 'complex_choice' | 'true_false' | 'matching' | 'essay';
       difficulty: 'mudah' | 'sedang' | 'sukar';
       count: number;
+      includeImages?: boolean;
     };
 
     if (!subject || !topic) {
@@ -3810,6 +3822,7 @@ app.post('/api/ai/generate-questions', requireAuth(['admin', 'teacher']), async 
       questionType: questionType || 'single_choice',
       difficulty: difficulty || 'sedang',
       count: count || 2,
+      includeImages: Boolean(includeImages),
     });
 
     res.json({ questions: generated });
