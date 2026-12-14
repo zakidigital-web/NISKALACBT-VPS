@@ -31,6 +31,8 @@ import type { Exam, ExamBatch, QuestionBank, SchoolClass, UserRole } from '../ty
 interface AdminCrossGradeOrchestratorProps {
   exams: Exam[];
   userRole: UserRole;
+  currentUserId?: string;
+  canManageExams?: boolean;
   liveEventCounter: number;
   preselectedBankId?: string | null;
   onConsumePreselectedBank?: () => void;
@@ -231,6 +233,8 @@ function describeProctoringMode(exam: {
 export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorProps> = ({
   exams = [],
   userRole,
+  currentUserId,
+  canManageExams = true,
   liveEventCounter,
   preselectedBankId,
   onConsumePreselectedBank,
@@ -239,6 +243,9 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
   onOpenQuestionBank,
 }) => {
   const isAdmin = userRole === 'admin';
+  const canScheduleSingle = isAdmin || (userRole === 'teacher' && canManageExams !== false);
+  const canManageThisExam = (ex: Exam) =>
+    isAdmin || (userRole === 'teacher' && canManageExams !== false && ex.createdBy === currentUserId);
   const [mainTab, setMainTab] = useState<MainExamTab>('all_exams');
   const [batches, setBatches] = useState<ExamBatch[]>([]);
   const [classes, setClasses] = useState<SchoolClass[]>([]);
@@ -308,6 +315,14 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
   const activeQuestionBanks = useMemo(
     () => questionBanks.filter((b) => !b.archived),
     [questionBanks]
+  );
+
+  const schedulableQuestionBanks = useMemo(
+    () =>
+      isAdmin
+        ? activeQuestionBanks
+        : activeQuestionBanks.filter((b) => b.createdBy === currentUserId),
+    [activeQuestionBanks, isAdmin, currentUserId]
   );
 
   const loadBatchesAndClasses = async () => {
@@ -461,9 +476,9 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
     setShowAdvancedOptions(false);
 
     const chosenBank =
-      (initialBankId ? activeQuestionBanks.find((b) => b.id === initialBankId) : undefined) ||
-      activeQuestionBanks.find((b) => b.questionCount > 0) ||
-      activeQuestionBanks[0];
+      (initialBankId ? schedulableQuestionBanks.find((b) => b.id === initialBankId) : undefined) ||
+      schedulableQuestionBanks.find((b) => b.questionCount > 0) ||
+      schedulableQuestionBanks[0];
 
     setExSourceBankId(chosenBank?.id || '');
     setExTitle(chosenBank?.title || '');
@@ -506,15 +521,15 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
   // Auto-open schedule modal when handed off from Bank Soal ("Jadwalkan Ujian")
   useEffect(() => {
     if (!preselectedBankId || loadingBatches) return;
-    if (isAdmin) {
+    if (canScheduleSingle) {
       openCreateModal('single', preselectedBankId);
     }
     onConsumePreselectedBank?.();
-  }, [preselectedBankId, loadingBatches, activeQuestionBanks.length]);
+  }, [preselectedBankId, loadingBatches, schedulableQuestionBanks.length]);
 
   const handleSelectSingleBank = (bankId: string) => {
     setExSourceBankId(bankId);
-    const chosen = activeQuestionBanks.find((b) => b.id === bankId);
+    const chosen = schedulableQuestionBanks.find((b) => b.id === bankId);
     if (chosen) {
       setExTitle(chosen.title);
       setExSubject(chosen.subject);
@@ -964,7 +979,7 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {ex.archived ? (
             <>
-              {isAdmin && (
+              {canManageThisExam(ex) && (
                 <button
                   type="button"
                   onClick={() => void handleArchiveExam(ex, false)}
@@ -987,7 +1002,7 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
             </>
           ) : (
             <>
-              {isAdmin &&
+              {canManageThisExam(ex) &&
                 (ex.status !== 'active' ? (
                   <button
                     type="button"
@@ -1017,7 +1032,7 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
                 Pantau
               </button>
 
-              {isAdmin && (
+              {canManageThisExam(ex) && (
                 <>
                   <button
                     type="button"
@@ -1092,7 +1107,7 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
             <BookOpen className="h-4 w-4 text-[#1D4ED8]" />
             Bank Soal ({activeQuestionBanks.length})
           </button>
-          {isAdmin && (
+          {canScheduleSingle && (
             <button
               type="button"
               onClick={() => openCreateModal('single')}
@@ -1308,7 +1323,7 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
                   ? 'Belum ada ujian yang diarsipkan. Ujian yang sudah selesai dilaksanakan dapat diarsipkan agar daftar jadwal aktif tetap bersih.'
                   : 'Belum ada jadwal ujian yang cocok dengan filter ini.'}
               </p>
-              {mainTab === 'all_exams' && isAdmin && (
+              {mainTab === 'all_exams' && canScheduleSingle && (
                 <button
                   type="button"
                   onClick={() => openCreateModal('single')}
@@ -1690,18 +1705,25 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
                       className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-[#0F294D] focus:border-[#1D4ED8] focus:outline-none"
                     >
                       <option value="">
-                        {activeQuestionBanks.length === 0
-                          ? 'Belum ada paket soal — buat dulu di menu Bank Soal'
+                        {schedulableQuestionBanks.length === 0
+                          ? isAdmin
+                            ? 'Belum ada paket soal — buat dulu di menu Bank Soal'
+                            : 'Belum ada paket soal milik Anda — buat atau duplikasi dulu di Bank Soal'
                           : editingExam
                             ? '-- Pertahankan soal yang sudah ada --'
                             : '-- Pilih paket soal siap pakai --'}
                       </option>
-                      {activeQuestionBanks.map((bk) => (
+                      {schedulableQuestionBanks.map((bk) => (
                         <option key={bk.id} value={bk.id}>
                           [{bk.gradeLevel}] {bk.subject} — {bk.title} ({bk.questionCount} soal)
                         </option>
                       ))}
                     </select>
+                    {!isAdmin && (
+                      <p className="text-[11px] text-slate-600">
+                        Guru hanya dapat memilih bank soal buatan sendiri atau hasil duplikasi milik sendiri.
+                      </p>
+                    )}
                     {selectedSingleBank && (
                       <p className="text-[11px] text-[#15803D] font-medium">
                         ✓ {selectedSingleBank.questionCount} butir soal dari paket ini otomatis terpasang — tidak perlu mengisi soal lagi.

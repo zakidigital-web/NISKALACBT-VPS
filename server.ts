@@ -2890,6 +2890,24 @@ app.post('/api/exams', requireAuth(['admin', 'teacher']), (req: AuthRequest, res
     return;
   }
 
+  if (req.user!.role === 'teacher') {
+    if (!getTeacherPerms(req.user!).canManageExams) {
+      res.status(403).json({ error: 'Anda tidak memiliki izin mengelola jadwal ujian.' });
+      return;
+    }
+    if (!bankRow) {
+      res.status(400).json({ error: 'Guru wajib memilih paket bank soal milik sendiri.' });
+      return;
+    }
+    if (String(bankRow.created_by || '') !== req.user!.id) {
+      res.status(403).json({
+        error:
+          'Guru hanya dapat menjadwalkan ujian menggunakan bank soal buatan sendiri atau hasil duplikasi milik sendiri.',
+      });
+      return;
+    }
+  }
+
   const finalTitle = String(title || bankRow?.title || '').trim();
   const finalSubject = String(subject || bankRow?.subject || '').trim();
   const finalGrade = String(gradeLevel || bankRow?.grade_level || 'Kelas IX');
@@ -3269,7 +3287,7 @@ app.post('/api/batches/:id/bulk-action', requireAuth(['admin']), (req: AuthReque
   res.status(400).json({ error: 'Aksi serentak tidak dikenal.' });
 });
 
-app.patch('/api/exams/:id', requireAuth(['admin', 'teacher']), (req, res) => {
+app.patch('/api/exams/:id', requireAuth(['admin', 'teacher']), (req: AuthRequest, res) => {
   const examId = req.params.id;
   const existing = db.prepare('SELECT * FROM exams WHERE id = ?').get(examId) as
     | Record<string, unknown>
@@ -3277,6 +3295,16 @@ app.patch('/api/exams/:id', requireAuth(['admin', 'teacher']), (req, res) => {
   if (!existing) {
     res.status(404).json({ error: 'Ujian tidak ditemukan.' });
     return;
+  }
+  if (req.user!.role === 'teacher') {
+    if (!getTeacherPerms(req.user!).canManageExams) {
+      res.status(403).json({ error: 'Anda tidak memiliki izin mengubah jadwal ujian.' });
+      return;
+    }
+    if (String(existing.created_by || '') !== req.user!.id) {
+      res.status(403).json({ error: 'Guru hanya dapat mengubah jadwal ujian yang dibuatnya sendiri.' });
+      return;
+    }
   }
 
   const {
@@ -3384,9 +3412,18 @@ app.patch('/api/exams/:id', requireAuth(['admin', 'teacher']), (req, res) => {
     nextSourceBankId !== String(existing.source_bank_id || '');
 
   if (shouldSyncBank) {
-    const bankExists = db.prepare('SELECT id FROM question_banks WHERE id = ?').get(nextSourceBankId);
+    const bankExists = db
+      .prepare('SELECT id, created_by FROM question_banks WHERE id = ?')
+      .get(nextSourceBankId) as { id: string; created_by?: string } | undefined;
     if (!bankExists) {
       res.status(404).json({ error: 'Paket bank soal tidak ditemukan.' });
+      return;
+    }
+    if (req.user!.role === 'teacher' && String(bankExists.created_by || '') !== req.user!.id) {
+      res.status(403).json({
+        error:
+          'Guru hanya dapat menggunakan paket bank soal buatan sendiri atau hasil duplikasi milik sendiri.',
+      });
       return;
     }
     const subCnt = (
@@ -3475,7 +3512,7 @@ app.patch('/api/exams/:id', requireAuth(['admin', 'teacher']), (req, res) => {
   res.json({ exam });
 });
 
-app.patch('/api/exams/:id/archive', requireAuth(['admin', 'teacher']), (req, res) => {
+app.patch('/api/exams/:id/archive', requireAuth(['admin', 'teacher']), (req: AuthRequest, res) => {
   const examId = req.params.id;
   const existing = db.prepare('SELECT * FROM exams WHERE id = ?').get(examId) as
     | Record<string, unknown>
@@ -3483,6 +3520,12 @@ app.patch('/api/exams/:id/archive', requireAuth(['admin', 'teacher']), (req, res
   if (!existing) {
     res.status(404).json({ error: 'Ujian tidak ditemukan.' });
     return;
+  }
+  if (req.user!.role === 'teacher') {
+    if (!getTeacherPerms(req.user!).canManageExams || String(existing.created_by || '') !== req.user!.id) {
+      res.status(403).json({ error: 'Guru hanya dapat mengarsipkan jadwal ujian yang dibuatnya sendiri.' });
+      return;
+    }
   }
 
   const archived = Boolean((req.body as { archived?: boolean }).archived);

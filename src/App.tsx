@@ -881,6 +881,8 @@ export default function App() {
             <AdminCrossGradeOrchestrator
               exams={exams}
               userRole={user.role}
+              currentUserId={user.id}
+              canManageExams={user.role === 'admin' || user.permissions?.canManageExams !== false}
               liveEventCounter={liveEventCounter}
               preselectedBankId={preselectedBankId}
               onConsumePreselectedBank={() => setPreselectedBankId(null)}
@@ -923,7 +925,7 @@ export default function App() {
               currentUserId={user.id}
               userRole={user.role}
               onScheduleBank={
-                user.role === 'admin'
+                user.role === 'admin' || user.permissions?.canManageExams !== false
                   ? (bankId) => {
                       setPreselectedBankId(bankId);
                       setActiveNav('orchestrator');

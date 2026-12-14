@@ -789,7 +789,10 @@ export const TeacherQuestionBank: React.FC<TeacherQuestionBankProps> = ({
               <Plus className="h-4 w-4 text-[#1D4ED8]" />
               Paket Soal Baru
             </button>
-            {onScheduleBank && selectedBank && !selectedBank.archived && (
+            {onScheduleBank &&
+              selectedBank &&
+              !selectedBank.archived &&
+              (!userRole || userRole === 'admin' || selectedBank.createdBy === currentUserId) && (
               <button
                 type="button"
                 onClick={() => onScheduleBank(selectedBank.id)}
