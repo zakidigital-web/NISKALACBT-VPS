@@ -94,10 +94,15 @@ sudo chown -R $USER:$USER /var/www/niskala-cbt
 cd /var/www/niskala-cbt
 ```
 
-Upload proyek dari komputer lokal (jangan timpa database produksi jika sudah ada):
+Upload proyek ke `/var/www/niskala-cbt` langsung dengan `git clone` dari repository VPS (atau `rsync` dari komputer lokal):
 ```bash
+# Cara 1 (Direkomendasikan): Clone dari GitHub versi VPS
+git clone https://github.com/zakidigital-web/NISKALACBT-VPS.git /var/www/niskala-cbt
+cd /var/www/niskala-cbt
+
+# Cara 2: Via rsync dari komputer lokal (jangan ikutkan node_modules dan database lokal jika ingin DB baru):
 rsync -avz --exclude 'node_modules' --exclude 'dist' --exclude '*.db*' --exclude 'data/' \
-  /path/ke/niskala-cbt/ user@IP_VPS_ANDA:/var/www/niskala-cbt/
+  /path/ke/niskala-cbt-vps/ user@IP_VPS_ANDA:/var/www/niskala-cbt/
 ```
 
 Instal dependensi, buat `.env`, cek tipe TypeScript, dan build frontend:

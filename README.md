@@ -94,6 +94,7 @@ NODE_ENV=production npm start
 
 ---
 
-## Rekomendasi Deploy Produksi
+## Panduan & Rekomendasi Deploy
 
-Untuk panduan lengkap spesifikasi server, perbandingan **VPS vs Cloud Hosting vs Vercel vs Server Lokal Laptop**, konfigurasi **Nginx + WebSocket + HTTPS (Let's Encrypt)**, **PM2 single-process**, dan backup database otomatis, baca [**DEPLOY_VPS.md**](DEPLOY_VPS.md).
+- **Deploy Produksi di VPS (Direkomendasikan untuk Ujian Resmi):** Baca [**DEPLOY_VPS.md**](DEPLOY_VPS.md) — repo: `https://github.com/zakidigital-web/NISKALACBT-VPS.git` (SQLite WAL + WebSocket `/ws` + Nginx + PM2 + HTTPS).
+- **Deploy Testing di Vercel + Turso (libSQL):** Baca [**DEPLOY_VERCEL.md**](DEPLOY_VERCEL.md) — repo: `https://github.com/zakidigital-web/NISKALACBT.git` (Serverless + `@libsql/client`).
