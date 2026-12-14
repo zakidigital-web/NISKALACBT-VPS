@@ -322,6 +322,9 @@ export function initializeDatabase(): void {
   if (!examCols.includes('require_fullscreen')) {
     db.exec('ALTER TABLE exams ADD COLUMN require_fullscreen INTEGER NOT NULL DEFAULT 0');
   }
+  if (!examCols.includes('shuffle_options')) {
+    db.exec('ALTER TABLE exams ADD COLUMN shuffle_options INTEGER NOT NULL DEFAULT 0');
+  }
 
   const questionCols = (
     db.prepare('PRAGMA table_info(questions)').all() as Array<{ name: string }>

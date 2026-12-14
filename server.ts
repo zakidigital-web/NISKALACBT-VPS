@@ -2873,6 +2873,7 @@ app.post('/api/exams', requireAuth(['admin', 'teacher']), (req: AuthRequest, res
     kkm,
     maxViolations,
     shuffleQuestions,
+    shuffleOptions,
     proctoringEnabled,
     aiProctoringEnabled,
     requireToken,
@@ -2943,16 +2944,17 @@ app.post('/api/exams', requireAuth(['admin', 'teacher']), (req: AuthRequest, res
   const reviewAllowed = allowStudentReview === true ? 1 : 0;
   const correctShown = reviewAllowed === 1 && showCorrectAnswers === true ? 1 : 0;
   const fullscreenRequired = requireFullscreen === true ? 1 : 0;
+  const shuffleOpts = shuffleOptions === true ? 1 : 0;
 
   let clonedCount = 0;
   const tx = db.transaction(() => {
     db.prepare(`
       INSERT INTO exams (
         id, title, subject, grade_level, duration_minutes, kkm, token, status, max_violations,
-        shuffle_questions, proctoring_enabled, ai_proctoring_enabled, require_token,
+        shuffle_questions, shuffle_options, proctoring_enabled, ai_proctoring_enabled, require_token,
         show_score_to_student, allow_student_review, show_correct_answers, require_fullscreen, archived,
         scheduled_at, created_by, batch_id, session_slot, room_assignment, target_classes, source_bank_id
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       id,
       finalTitle,
@@ -2964,6 +2966,7 @@ app.post('/api/exams', requireAuth(['admin', 'teacher']), (req: AuthRequest, res
       validStatus,
       Math.max(1, Math.min(10, Number(maxViolations) || 3)),
       shuffleQuestions ? 1 : 0,
+      shuffleOpts,
       cameraOn,
       aiOn,
       tokenReq,
@@ -3072,6 +3075,8 @@ app.post('/api/batches', requireAuth(['admin']), (req: AuthRequest, res) => {
     allowStudentReview,
     showCorrectAnswers,
     requireFullscreen,
+    shuffleQuestions,
+    shuffleOptions,
     status,
     gradeConfigs,
   } = req.body as {
@@ -3088,6 +3093,8 @@ app.post('/api/batches', requireAuth(['admin']), (req: AuthRequest, res) => {
     allowStudentReview?: boolean;
     showCorrectAnswers?: boolean;
     requireFullscreen?: boolean;
+    shuffleQuestions?: boolean;
+    shuffleOptions?: boolean;
     status?: 'active' | 'draft';
     gradeConfigs?: Array<{
       gradeLevel: string;
@@ -3130,6 +3137,8 @@ app.post('/api/batches', requireAuth(['admin']), (req: AuthRequest, res) => {
   const allowReview = allowStudentReview === true ? 1 : 0;
   const showCorrect = allowReview === 1 && showCorrectAnswers === true ? 1 : 0;
   const needFullscreen = requireFullscreen === true ? 1 : 0;
+  const needShuffleQ = shuffleQuestions === true ? 1 : 0;
+  const needShuffleOpts = shuffleOptions === true ? 1 : 0;
 
   let scheduledAtIso = now;
   if (scheduledDate && /^\d{4}-\d{2}-\d{2}$/.test(scheduledDate)) {
@@ -3159,10 +3168,10 @@ app.post('/api/batches', requireAuth(['admin']), (req: AuthRequest, res) => {
     const insertExam = db.prepare(`
       INSERT INTO exams (
         id, title, subject, grade_level, target_classes, duration_minutes, kkm, token, status, max_violations,
-        shuffle_questions, proctoring_enabled, ai_proctoring_enabled, require_token,
+        shuffle_questions, shuffle_options, proctoring_enabled, ai_proctoring_enabled, require_token,
         show_score_to_student, allow_student_review, show_correct_answers, require_fullscreen,
         scheduled_at, created_by, batch_id, session_slot, room_assignment, source_bank_id
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 3, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 3, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     const findBank = db.prepare('SELECT * FROM question_banks WHERE id = ?');
 
@@ -3186,6 +3195,8 @@ app.post('/api/batches', requireAuth(['admin']), (req: AuthRequest, res) => {
         Math.max(50, Math.min(100, Number(cfg.kkm) || 75)),
         examToken,
         examStatus,
+        needShuffleQ,
+        needShuffleOpts,
         useCamera,
         useAiProctoring,
         needToken,
@@ -3332,6 +3343,7 @@ app.patch('/api/exams/:id', requireAuth(['admin', 'teacher']), (req: AuthRequest
     roomAssignment,
     targetClasses,
     shuffleQuestions,
+    shuffleOptions,
     proctoringEnabled,
     aiProctoringEnabled,
     requireToken,
@@ -3455,7 +3467,7 @@ app.patch('/api/exams/:id', requireAuth(['admin', 'teacher']), (req: AuthRequest
       UPDATE exams
       SET token = ?, status = ?, kkm = ?, duration_minutes = ?, max_violations = ?,
           title = ?, subject = ?, grade_level = ?, scheduled_at = ?, session_slot = ?,
-          room_assignment = ?, target_classes = ?, shuffle_questions = ?, proctoring_enabled = ?,
+          room_assignment = ?, target_classes = ?, shuffle_questions = ?, shuffle_options = ?, proctoring_enabled = ?,
           ai_proctoring_enabled = ?, require_token = ?, show_score_to_student = ?,
           allow_student_review = ?, show_correct_answers = ?, require_fullscreen = ?, archived = ?, archived_at = ?, source_bank_id = ?
       WHERE id = ?
@@ -3481,6 +3493,7 @@ app.patch('/api/exams/:id', requireAuth(['admin', 'teacher']), (req: AuthRequest
         ? normalizeTargetClassesString(String(targetClasses))
         : String(existing.target_classes || ''),
       shuffleQuestions !== undefined ? (shuffleQuestions ? 1 : 0) : Number(existing.shuffle_questions),
+      shuffleOptions !== undefined ? (shuffleOptions ? 1 : 0) : Number(existing.shuffle_options || 0),
       nextProctoring,
       nextAiProctoring,
       nextRequireToken,
@@ -3607,30 +3620,45 @@ function shuffleQuestionsForStudent(
   questions: Question[],
   studentId: string,
   examId: string,
-  enabled: boolean
+  shuffleQuestionsEnabled: boolean,
+  shuffleOptionsEnabled: boolean
 ): Question[] {
-  if (!enabled) return questions;
-  const shuffledQs = deterministicShuffle(questions, `${studentId}:${examId}`);
+  const result = shuffleQuestionsEnabled
+    ? deterministicShuffle(questions, `${studentId}:${examId}`)
+    : questions;
+  if (!shuffleOptionsEnabled) return result;
   const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
-  return shuffledQs.map((q) => {
-    if (!q.options || q.options.length <= 1) return q;
-    const shuffledOpts = deterministicShuffle(q.options, `${studentId}:${examId}:${q.id}`).map(
-      (opt, idx) => ({
-        ...opt,
-        label: letters[idx] || opt.label,
-      })
-    );
-    return { ...q, options: shuffledOpts };
+  return result.map((q) => {
+    const next: Question = { ...q };
+    if (next.options && next.options.length > 1) {
+      next.options = deterministicShuffle(next.options, `${studentId}:${examId}:${q.id}`).map(
+        (opt, idx) => ({
+          ...opt,
+          label: letters[idx] || opt.label,
+        })
+      );
+    }
+    if (next.statements && next.statements.length > 1) {
+      next.statements = deterministicShuffle(next.statements, `${studentId}:${examId}:${q.id}:stmt`);
+    }
+    if (next.matchingRightChoices && next.matchingRightChoices.length > 1) {
+      next.matchingRightChoices = deterministicShuffle(
+        next.matchingRightChoices,
+        `${studentId}:${examId}:${q.id}:match`
+      );
+    }
+    return next;
   });
 }
 
 app.get('/api/exams/:id/questions', requireAuth(), (req: AuthRequest, res) => {
   const examId = req.params.id;
-  let shuffleEnabled = false;
+  let shuffleQEnabled = false;
+  let shuffleOptsEnabled = false;
   if (req.user!.role === 'student') {
     const examRow = db
-      .prepare('SELECT grade_level, target_classes, archived, shuffle_questions FROM exams WHERE id = ?')
-      .get(examId) as { grade_level: string; target_classes?: string; archived?: number; shuffle_questions?: number } | undefined;
+      .prepare('SELECT grade_level, target_classes, archived, shuffle_questions, shuffle_options FROM exams WHERE id = ?')
+      .get(examId) as { grade_level: string; target_classes?: string; archived?: number; shuffle_questions?: number; shuffle_options?: number } | undefined;
     if (!examRow) {
       res.status(404).json({ error: 'Ujian tidak ditemukan.' });
       return;
@@ -3645,7 +3673,8 @@ app.get('/api/exams/:id/questions', requireAuth(), (req: AuthRequest, res) => {
       });
       return;
     }
-    shuffleEnabled = Boolean(examRow.shuffle_questions);
+    shuffleQEnabled = Boolean(examRow.shuffle_questions);
+    shuffleOptsEnabled = Boolean(examRow.shuffle_options);
   }
 
   const includeKey = req.user!.role === 'admin' || req.user!.role === 'teacher';
@@ -3658,8 +3687,8 @@ app.get('/api/exams/:id/questions', requireAuth(), (req: AuthRequest, res) => {
     .all(examId) as Array<Record<string, unknown>>;
 
   let mapped = rows.map((r) => mapQuestionRow(r, includeKey));
-  if (req.user!.role === 'student' && shuffleEnabled) {
-    mapped = shuffleQuestionsForStudent(mapped, req.user!.id, examId, true);
+  if (req.user!.role === 'student' && (shuffleQEnabled || shuffleOptsEnabled)) {
+    mapped = shuffleQuestionsForStudent(mapped, req.user!.id, examId, shuffleQEnabled, shuffleOptsEnabled);
   }
 
   res.json({ questions: mapped });
@@ -3926,7 +3955,8 @@ app.post('/api/sessions/start', requireAuth(['student']), (req: AuthRequest, res
     questionRows.map((r) => mapQuestionRow(r, false)),
     studentId,
     examId,
-    Boolean(examRow.shuffle_questions)
+    Boolean(examRow.shuffle_questions),
+    Boolean(examRow.shuffle_options)
   );
   const now = new Date().toISOString();
 

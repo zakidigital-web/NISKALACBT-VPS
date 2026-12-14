@@ -97,6 +97,7 @@ export interface Exam {
   status: 'active' | 'draft' | 'closed';
   maxViolations: number;
   shuffleQuestions: boolean;
+  shuffleOptions?: boolean;
   proctoringEnabled: boolean;
   aiProctoringEnabled?: boolean;
   requireToken?: boolean;

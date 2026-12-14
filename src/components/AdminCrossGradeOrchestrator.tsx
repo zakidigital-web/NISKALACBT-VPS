@@ -282,6 +282,7 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
   const [exMaxViolations, setExMaxViolations] = useState(3);
   const [exStatus, setExStatus] = useState<'active' | 'draft' | 'closed'>('active');
   const [exShuffle, setExShuffle] = useState(false);
+  const [exShuffleOptions, setExShuffleOptions] = useState(false);
   const [exProctoring, setExProctoring] = useState(false);
   const [exAiProctoring, setExAiProctoring] = useState(false);
   const [exRequireToken, setExRequireToken] = useState(false);
@@ -304,6 +305,8 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
   const [batchAllowStudentReview, setBatchAllowStudentReview] = useState(false);
   const [batchShowCorrectAnswers, setBatchShowCorrectAnswers] = useState(false);
   const [batchRequireFullscreen, setBatchRequireFullscreen] = useState(false);
+  const [batchShuffleQuestions, setBatchShuffleQuestions] = useState(false);
+  const [batchShuffleOptions, setBatchShuffleOptions] = useState(false);
   const [gradeDrafts, setGradeDrafts] = useState<GradeDraft[]>(DEFAULT_GRADE_DRAFTS);
 
   // Broadcast Modal
@@ -493,6 +496,7 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
     setExMaxViolations(3);
     setExStatus('active');
     setExShuffle(false);
+    setExShuffleOptions(false);
     setExProctoring(false);
     setExAiProctoring(false);
     setExRequireToken(false);
@@ -514,6 +518,8 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
     setBatchAllowStudentReview(false);
     setBatchShowCorrectAnswers(false);
     setBatchRequireFullscreen(false);
+    setBatchShuffleQuestions(false);
+    setBatchShuffleOptions(false);
     setGradeDrafts(buildDefaultGradeDrafts(activeQuestionBanks));
     setModalOpen(true);
   };
@@ -555,6 +561,7 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
     setExMaxViolations(ex.maxViolations);
     setExStatus(ex.status);
     setExShuffle(ex.shuffleQuestions);
+    setExShuffleOptions(Boolean(ex.shuffleOptions));
     setExProctoring(ex.proctoringEnabled);
     setExAiProctoring(ex.aiProctoringEnabled !== false);
     setExRequireToken(ex.requireToken === true);
@@ -643,6 +650,7 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
           maxViolations: exMaxViolations,
           status: exStatus,
           shuffleQuestions: exShuffle,
+          shuffleOptions: exShuffleOptions,
           proctoringEnabled: exProctoring,
           aiProctoringEnabled: exProctoring ? exAiProctoring : false,
           requireToken: exRequireToken,
@@ -706,6 +714,8 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
             allowStudentReview: batchAllowStudentReview,
             showCorrectAnswers: batchAllowStudentReview ? batchShowCorrectAnswers : false,
             requireFullscreen: batchRequireFullscreen,
+            shuffleQuestions: batchShuffleQuestions,
+            shuffleOptions: batchShuffleOptions,
             gradeConfigs: activeGrades,
           }),
         });
@@ -1995,6 +2005,36 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
                         </label>
                       )}
                     </div>
+                    <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-slate-100 pt-2.5">
+                      <label className="flex items-start gap-2.5 cursor-pointer text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={exShuffle}
+                          onChange={(e) => setExShuffle(e.target.checked)}
+                          className="mt-0.5 h-4 w-4 accent-[#1D4ED8]"
+                        />
+                        <span>
+                          <strong className="text-[#0F294D]">Acak Urutan Soal</strong>
+                          <span className="block text-[11px] text-slate-500">
+                            Setiap siswa mendapat urutan nomor soal yang berbeda agar tidak menyontek nomor yang sama.
+                          </span>
+                        </span>
+                      </label>
+                      <label className="flex items-start gap-2.5 cursor-pointer text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={exShuffleOptions}
+                          onChange={(e) => setExShuffleOptions(e.target.checked)}
+                          className="mt-0.5 h-4 w-4 accent-[#1D4ED8]"
+                        />
+                        <span>
+                          <strong className="text-[#0F294D]">Acak Urutan Jawaban</strong>
+                          <span className="block text-[11px] text-slate-500">
+                            Posisi opsi jawaban (A, B, C, D) diacak per siswa tanpa mengubah kunci jawaban.
+                          </span>
+                        </span>
+                      </label>
+                    </div>
                     <label className="sm:col-span-2 flex items-start gap-2.5 cursor-pointer border-t border-slate-100 pt-2.5 text-slate-700">
                       <input
                         type="checkbox"
@@ -2011,7 +2051,7 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
                     </label>
                   </div>
 
-                  {/* Collapsible Advanced Options (KKM, Max Violations, Shuffle) */}
+                  {/* Collapsible Advanced Options (KKM, Max Violations) */}
                   <div className="rounded-lg border border-slate-200 bg-white">
                     <button
                       type="button"
@@ -2020,7 +2060,8 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
                     >
                       <span>
                         Pengaturan Lanjutan (KKM {exKkm} · Batas Curang {exMaxViolations}x ·{' '}
-                        {exShuffle ? 'Acak Soal' : 'Urut'})
+                        {exShuffle ? 'Acak Soal' : 'Soal Urut'} ·{' '}
+                        {exShuffleOptions ? 'Acak Jawaban' : 'Jawaban Urut'})
                       </span>
                       <ChevronDown
                         className={`h-4 w-4 transition-transform ${
@@ -2029,7 +2070,7 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
                       />
                     </button>
                     {showAdvancedOptions && (
-                      <div className="border-t border-slate-100 p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                      <div className="border-t border-slate-100 p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                         <div>
                           <label className="block font-semibold text-slate-700">KKM</label>
                           <input
@@ -2053,17 +2094,6 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
                             onChange={(e) => setExMaxViolations(Number(e.target.value))}
                             className="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono"
                           />
-                        </div>
-                        <div className="flex items-end pb-1">
-                          <label className="flex items-center gap-2 cursor-pointer text-slate-700">
-                            <input
-                              type="checkbox"
-                              checked={exShuffle}
-                              onChange={(e) => setExShuffle(e.target.checked)}
-                              className="h-4 w-4 accent-[#1D4ED8]"
-                            />
-                            <span>Acak urutan soal</span>
-                          </label>
                         </div>
                       </div>
                     )}
@@ -2245,6 +2275,36 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
                           <span>Sertakan kunci jawaban benar saat review</span>
                         </label>
                       )}
+                    </div>
+                    <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-slate-100 pt-2.5">
+                      <label className="flex items-start gap-2.5 cursor-pointer text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={batchShuffleQuestions}
+                          onChange={(e) => setBatchShuffleQuestions(e.target.checked)}
+                          className="mt-0.5 h-4 w-4 accent-[#1D4ED8]"
+                        />
+                        <span>
+                          <strong className="text-[#0F294D]">Acak Urutan Soal</strong>
+                          <span className="block text-[11px] text-slate-500">
+                            Urutan nomor soal diacak per siswa untuk mencegah menyontek nomor yang sama.
+                          </span>
+                        </span>
+                      </label>
+                      <label className="flex items-start gap-2.5 cursor-pointer text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={batchShuffleOptions}
+                          onChange={(e) => setBatchShuffleOptions(e.target.checked)}
+                          className="mt-0.5 h-4 w-4 accent-[#1D4ED8]"
+                        />
+                        <span>
+                          <strong className="text-[#0F294D]">Acak Urutan Jawaban</strong>
+                          <span className="block text-[11px] text-slate-500">
+                            Urutan opsi jawaban (A, B, C, D) diacak per siswa dengan kunci tetap akurat.
+                          </span>
+                        </span>
+                      </label>
                     </div>
                     <label className="sm:col-span-2 flex items-start gap-2.5 cursor-pointer border-t border-slate-100 pt-2.5 text-slate-700">
                       <input

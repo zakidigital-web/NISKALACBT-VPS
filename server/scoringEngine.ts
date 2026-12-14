@@ -129,6 +129,7 @@ export function mapExamRow(row: Record<string, unknown>, questionCount?: number)
     status: row.status as Exam['status'],
     maxViolations: Number(row.max_violations),
     shuffleQuestions: Boolean(row.shuffle_questions),
+    shuffleOptions: Boolean(row.shuffle_options),
     proctoringEnabled: Boolean(row.proctoring_enabled),
     aiProctoringEnabled:
       row.ai_proctoring_enabled === undefined ? true : Boolean(row.ai_proctoring_enabled),
