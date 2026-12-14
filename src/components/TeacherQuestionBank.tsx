@@ -188,6 +188,15 @@ export const TeacherQuestionBank: React.FC<TeacherQuestionBankProps> = ({
   const archivedBanksCount = banks.filter((b) => b.archived).length;
   const selectedBank =
     visibleBanks.find((b) => b.id === selectedBankId) || visibleBanks[0] || null;
+  const canManageBank = (bk?: QuestionBank | null) =>
+    Boolean(bk && (!userRole || userRole === 'admin' || bk.createdBy === currentUserId));
+  const canManageSelected = canManageBank(selectedBank);
+
+  useEffect(() => {
+    if (!canManageSelected && toolTab !== 'list') {
+      setToolTab('list');
+    }
+  }, [canManageSelected, selectedBank?.id, toolTab]);
 
   const activeQuestions = questions.filter((q) => !q.archived);
   const archivedQuestions = questions.filter((q) => Boolean(q.archived));
@@ -1120,32 +1129,43 @@ export const TeacherQuestionBank: React.FC<TeacherQuestionBankProps> = ({
       </div>
 
       {/* Mode Segmented Tabs */}
-      <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1 w-fit max-w-full">
-        {[
-          {
-            id: 'list',
-            label: `Daftar Soal (${activeQuestions.length}${archivedQuestions.length > 0 ? ` · ${archivedQuestions.length} arsip` : ''})`,
-          },
-          { id: 'import', label: 'Impor Word & Excel' },
-          { id: 'manual', label: 'Tambah Manual' },
-          { id: 'ai', label: 'AI Generator' },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => {
-              setToolTab(tab.id as typeof toolTab);
-              setError(null);
-            }}
-            className={`rounded-md px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              toolTab === tab.id
-                ? 'bg-white text-[#0F294D] shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1 w-fit max-w-full">
+          {[
+            {
+              id: 'list',
+              label: `Daftar Soal (${activeQuestions.length}${archivedQuestions.length > 0 ? ` · ${archivedQuestions.length} arsip` : ''})`,
+            },
+            ...(canManageSelected
+              ? [
+                  { id: 'import', label: 'Impor Word & Excel' },
+                  { id: 'manual', label: 'Tambah Manual' },
+                  { id: 'ai', label: 'AI Generator' },
+                ]
+              : []),
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                setToolTab(tab.id as typeof toolTab);
+                setError(null);
+              }}
+              className={`rounded-md px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                toolTab === tab.id
+                  ? 'bg-white text-[#0F294D] shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        {!canManageSelected && (
+          <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800">
+            Mode baca saja — duplikasi paket ini jika ingin mengedit atau menambah soal.
+          </span>
+        )}
       </div>
 
       {feedback && (
@@ -1258,9 +1278,11 @@ export const TeacherQuestionBank: React.FC<TeacherQuestionBankProps> = ({
                 <p className="text-sm text-slate-600">
                   {questionStatusFilter === 'archived'
                     ? 'Belum ada butir soal yang diarsipkan pada paket ini.'
-                    : 'Paket soal ini masih kosong. Impor dari Word (.docx) + Gambar/Equation, Excel, tambah manual, atau pakai AI Generator.'}
+                    : canManageSelected
+                      ? 'Paket soal ini masih kosong. Impor dari Word (.docx) + Gambar/Equation, Excel, tambah manual, atau pakai AI Generator.'
+                      : 'Paket soal ini masih kosong.'}
                 </p>
-                {questionStatusFilter === 'active' && (
+                {questionStatusFilter === 'active' && canManageSelected && (
                   <div className="flex flex-wrap items-center justify-center gap-2">
                     <button
                       type="button"
@@ -1399,36 +1421,38 @@ export const TeacherQuestionBank: React.FC<TeacherQuestionBankProps> = ({
                     )}
                   </div>
 
-                  <div className="flex flex-col sm:flex-row items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => openQuestionEditor({ kind: 'saved', id: q.id }, q)}
-                      className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:border-blue-200 hover:bg-blue-50 hover:text-[#1D4ED8] cursor-pointer"
-                      title="Edit butir soal"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleToggleArchiveQuestion(q)}
-                      className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:border-amber-200 hover:bg-amber-50 hover:text-[#B45309] cursor-pointer"
-                      title={q.archived ? 'Pulihkan dari arsip' : 'Arsipkan soal ini'}
-                    >
-                      {q.archived ? (
-                        <ArchiveRestore className="h-4 w-4 text-[#15803D]" />
-                      ) : (
-                        <Archive className="h-4 w-4" />
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleDeleteQuestion(q.id)}
-                      className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-[#B91C1C] cursor-pointer"
-                      title="Hapus permanen soal"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
+                  {canManageSelected && (
+                    <div className="flex flex-col sm:flex-row items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openQuestionEditor({ kind: 'saved', id: q.id }, q)}
+                        className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:border-blue-200 hover:bg-blue-50 hover:text-[#1D4ED8] cursor-pointer"
+                        title="Edit butir soal"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleArchiveQuestion(q)}
+                        className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:border-amber-200 hover:bg-amber-50 hover:text-[#B45309] cursor-pointer"
+                        title={q.archived ? 'Pulihkan dari arsip' : 'Arsipkan soal ini'}
+                      >
+                        {q.archived ? (
+                          <ArchiveRestore className="h-4 w-4 text-[#15803D]" />
+                        ) : (
+                          <Archive className="h-4 w-4" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteQuestion(q.id)}
+                        className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-[#B91C1C] cursor-pointer"
+                        title="Hapus permanen soal"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))
             )}
