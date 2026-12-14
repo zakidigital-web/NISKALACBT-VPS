@@ -126,8 +126,12 @@ const PROVIDER_CATALOG: ProviderDefinition[] = [
     vendor: 'apimurah.com',
     envVarName: 'APIMURAH_API_KEY',
     supportsVision: true,
-    defaultModel: 'gemini-3.8-flash',
+    defaultModel: 'apimurah/gpt-6-luna',
     models: [
+      { id: 'apimurah/gpt-6-luna', label: 'APIMurah GPT-6 Luna (Rp 50/M · Vision)', vision: true },
+      { id: 'apimurah/deepseek-v4.1-flash-1017', label: 'APIMurah DeepSeek V4.1 Flash (Rp 50/M)', vision: false },
+      { id: 'apimurah/glm-5.3-flash', label: 'APIMurah GLM 5.3 Flash (Rp 50/M)', vision: false },
+      { id: 'apimurah/glm-5.3-flashx', label: 'APIMurah GLM 5.3 FlashX', vision: false },
       { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (Cepat & Vision)', vision: true },
       { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (Vision)', vision: true },
       { id: 'deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash (Hemat & Cepat)', vision: false },
