@@ -618,6 +618,22 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
         </section>
       </main>
 
+      <footer className="border-t border-slate-200/80 bg-white/70 py-3 px-4 text-center text-xs text-slate-500">
+        <span>{branding.appName}</span>
+        <span className="mx-1.5 text-slate-300">·</span>
+        <span>
+          created by{' '}
+          <a
+            href="https://zakidigital.web.id"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-[#0F294D] hover:text-[#1D4ED8] hover:underline"
+          >
+            zakidigital.web.id
+          </a>
+        </span>
+      </footer>
+
       {/* Step-by-Step Operational Guide Modal */}
       {showGuideModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
