@@ -546,7 +546,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
         {/* Right Editorial Academic Showcase */}
         <section className="lg:col-span-7 flex flex-col">
           <div
-            className="relative flex-1 min-h-[340px] overflow-hidden rounded-xl border border-slate-200"
+            className="relative flex flex-1 flex-col justify-end min-h-[360px] sm:min-h-[440px] overflow-hidden rounded-xl border border-slate-200"
             style={{ backgroundColor: branding.primaryColor }}
           >
             {branding.loginHeroImageUrl && !imgFailed ? (
@@ -555,11 +555,11 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
                 alt={`Suasana ujian CBT ${branding.schoolName}`}
                 referrerPolicy="no-referrer"
                 onError={() => setImgFailed(true)}
-                className="h-full w-full object-cover"
+                className="absolute inset-0 h-full w-full object-cover"
               />
             ) : (
               <div
-                className="flex h-full w-full items-center justify-center p-8 text-white"
+                className="absolute inset-0 flex h-full w-full items-center justify-center p-8 text-white"
                 style={{
                   background: `linear-gradient(135deg, ${branding.primaryColor}, ${branding.accentColor})`,
                 }}
@@ -569,9 +569,9 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
             )}
 
             {/* Measured dark contrast scrim (>= 4.5:1) */}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/90 via-[#0F172A]/45 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/95 via-[#0F172A]/65 to-[#0F172A]/20" />
 
-            <div className="absolute inset-x-0 bottom-0 p-6 sm:p-8 text-white">
+            <div className="relative z-10 mt-auto p-5 sm:p-8 text-white">
               <p className="text-xs font-medium text-blue-200">
                 {branding.loginSubheadline}
               </p>
@@ -620,18 +620,22 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
 
       <footer className="border-t border-slate-200/80 bg-white/70 py-3 px-4 text-center text-xs text-slate-500">
         <span>{branding.appName}</span>
-        <span className="mx-1.5 text-slate-300">·</span>
-        <span>
-          created by{' '}
-          <a
-            href="https://zakidigital.web.id"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-semibold text-[#0F294D] hover:text-[#1D4ED8] hover:underline"
-          >
-            zakidigital.web.id
-          </a>
-        </span>
+        {branding.showCreatedBy !== false && (
+          <>
+            <span className="mx-1.5 text-slate-300">·</span>
+            <span>
+              created by{' '}
+              <a
+                href="https://zakidigital.web.id"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[#0F294D] hover:text-[#1D4ED8] hover:underline"
+              >
+                zakidigital.web.id
+              </a>
+            </span>
+          </>
+        )}
       </footer>
 
       {/* Step-by-Step Operational Guide Modal */}

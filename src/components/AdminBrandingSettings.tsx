@@ -520,6 +520,43 @@ export const AdminBrandingSettings: React.FC<AdminBrandingSettingsProps> = ({
                       />
                     </button>
                   </div>
+
+                  <div className="mt-3 flex items-center justify-between gap-4 border-t border-slate-200 pt-3 text-xs">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-slate-900">
+                          Tampilkan Footer &ldquo;created by zakidigital.web.id&rdquo;
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            form.showCreatedBy !== false
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-slate-200 text-slate-600'
+                          }`}
+                        >
+                          {form.showCreatedBy !== false ? 'Tampil' : 'Disembunyikan'}
+                        </span>
+                      </div>
+                      <p className="text-slate-600">
+                        Matikan opsi ini untuk menyembunyikan kredit pengembang di footer halaman login (mode white-label penuh).
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={form.showCreatedBy !== false}
+                      onClick={() => updateField('showCreatedBy', form.showCreatedBy === false)}
+                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                        form.showCreatedBy !== false ? 'bg-emerald-600' : 'bg-slate-300'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow transition-transform ${
+                          form.showCreatedBy !== false ? 'translate-x-5.5' : 'translate-x-1'
+                        }`}
+                      />
+                    </button>
+                  </div>
                 </div>
               </div>
             </section>

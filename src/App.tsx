@@ -819,8 +819,8 @@ export default function App() {
                 }
                 className="inline-flex min-h-[36px] items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
               >
-                <span className="hidden sm:inline">One-Click Demo</span>
-                <span className="sm:hidden">Demo</span>
+                <span className="hidden sm:inline">Fitur Uji Coba</span>
+                <span className="sm:hidden">Uji Coba</span>
                 <span
                   aria-hidden="true"
                   className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${

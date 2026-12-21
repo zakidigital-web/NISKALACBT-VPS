@@ -529,6 +529,7 @@ async function callExternalTextJson(params: {
     headers,
     body: JSON.stringify({
       model: params.model || def.defaultModel,
+      max_tokens: 8192,
       messages: [
         { role: 'system', content: params.systemInstruction },
         { role: 'user', content: userContent },
@@ -733,6 +734,114 @@ function sanitizeGeneratedSvg(rawSvg: unknown): string | null {
   return `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`;
 }
 
+function extractJsonArraySafe(rawText: string): Array<Record<string, unknown>> {
+  const cleaned = stripJsonCodeFences(rawText).trim();
+  const tryParse = (candidate: string): Array<Record<string, unknown>> | null => {
+    try {
+      const parsed = JSON.parse(candidate);
+      if (Array.isArray(parsed)) return parsed as Array<Record<string, unknown>>;
+      if (parsed && Array.isArray(parsed.questions)) {
+        return parsed.questions as Array<Record<string, unknown>>;
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  };
+
+  const direct = tryParse(cleaned);
+  if (direct) return direct;
+
+  const firstBracket = cleaned.indexOf('[');
+  const lastBracket = cleaned.lastIndexOf(']');
+  if (firstBracket !== -1 && lastBracket > firstBracket) {
+    const sliced = tryParse(cleaned.slice(firstBracket, lastBracket + 1));
+    if (sliced) return sliced;
+  }
+
+  throw new Error(
+    'Respons AI tidak berupa JSON valid atau terpotong karena batas panjang token. Coba kurangi jumlah soal per batch.'
+  );
+}
+
+async function generateRasterQuestionImage(
+  providerId: AiProviderId,
+  promptText: string,
+  imageStyle: string
+): Promise<string | null> {
+  const cleanPrompt = String(promptText || '').trim();
+  if (!cleanPrompt) return null;
+  const styleHintMap: Record<string, string> = {
+    diagram_2d: 'Clean flat 2D educational diagram, crisp lines, white background, high contrast',
+    isometric_3d: '3D isometric educational illustration with soft studio lighting and clean depth',
+    caricature: 'Expressive educational cartoon / caricature illustration, vibrant colors, comic style',
+    infographic: 'Structured educational infographic diagram with clear visual hierarchy',
+    sketch: 'Architectural pencil sketch / technical blueprint illustration on light grid paper',
+    auto: 'Clear educational textbook illustration suitable for middle school exam',
+  };
+  const finalPrompt = `${cleanPrompt}. Style: ${styleHintMap[imageStyle] || styleHintMap.auto}. No blurry text.`;
+
+  try {
+    if (providerId === 'google_gemini') {
+      const ai = getGeminiClient();
+      try {
+        const imgResp = await ai.models.generateImages({
+          model: 'imagen-3.0-generate-002',
+          prompt: finalPrompt,
+          config: { numberOfImages: 1, outputMimeType: 'image/png', aspectRatio: '16:9' },
+        });
+        const bytes = imgResp.generatedImages?.[0]?.image?.imageBytes;
+        if (bytes) return `data:image/png;base64,${bytes}`;
+      } catch {
+        // Fallback to Gemini native image generation
+        const gemImg = await ai.models.generateContent({
+          model: 'gemini-2.0-flash-preview-image-generation',
+          contents: finalPrompt,
+          config: { responseModalities: ['TEXT', 'IMAGE'] },
+        });
+        const parts = gemImg.candidates?.[0]?.content?.parts || [];
+        for (const p of parts) {
+          if (p.inlineData?.data && p.inlineData?.mimeType?.startsWith('image/')) {
+            return `data:${p.inlineData.mimeType};base64,${p.inlineData.data}`;
+          }
+        }
+      }
+      return null;
+    }
+
+    if (providerId === 'openai' || providerId === 'custom_openai') {
+      const apiKey = getProviderSecret(providerId);
+      const def = getProviderDef(providerId);
+      const baseUrl = providerId === 'custom_openai' ? getCustomBaseUrl() : def.baseUrl || '';
+      if (!apiKey || !baseUrl) return null;
+      const resp = await fetch(`${baseUrl}/images/generations`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: providerId === 'openai' ? 'dall-e-3' : 'dall-e-3',
+          prompt: finalPrompt,
+          n: 1,
+          size: '1024x576',
+          response_format: 'b64_json',
+        }),
+      });
+      if (!resp.ok) return null;
+      const data = (await resp.json()) as {
+        data?: Array<{ b64_json?: string; url?: string }>;
+      };
+      const first = data.data?.[0];
+      if (first?.b64_json) return `data:image/png;base64,${first.b64_json}`;
+      if (first?.url) return first.url;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export async function generateSmpQuestions(params: {
   subject: string;
   gradeLevel: string;
@@ -742,9 +851,33 @@ export async function generateSmpQuestions(params: {
   count: number;
   includeImages?: boolean;
   imageStyle?: string;
+  imageFormat?: 'svg' | 'raster';
+}): Promise<Array<Partial<Question>>> {
+  const safeCount = Math.max(1, Math.min(10, Number(params.count) || 2));
+  if (safeCount > 5) {
+    const firstHalf = Math.ceil(safeCount / 2);
+    const secondHalf = safeCount - firstHalf;
+    const part1 = await generateSmpQuestionsBatch({ ...params, count: firstHalf });
+    const part2 = await generateSmpQuestionsBatch({ ...params, count: secondHalf });
+    return [...part1, ...part2];
+  }
+  return generateSmpQuestionsBatch({ ...params, count: safeCount });
+}
+
+async function generateSmpQuestionsBatch(params: {
+  subject: string;
+  gradeLevel: string;
+  topic: string;
+  questionType: QuestionType;
+  difficulty: 'mudah' | 'sedang' | 'sukar';
+  count: number;
+  includeImages?: boolean;
+  imageStyle?: string;
+  imageFormat?: 'svg' | 'raster';
 }): Promise<Array<Partial<Question>>> {
   const routing = getAiRoutingConfig();
-  const safeCount = Math.max(1, Math.min(20, Number(params.count) || 2));
+  const safeCount = Math.max(1, Math.min(5, Number(params.count) || 2));
+  const useRasterImage = Boolean(params.includeImages && params.imageFormat === 'raster');
 
   const imageStyleGuides: Record<string, string> = {
     diagram_2d:
@@ -786,7 +919,9 @@ export async function generateSmpQuestions(params: {
     `Format Soal: ${typeGuide[params.questionType]}\n` +
     `Sertakan juga field "explanation" berisi pembahasan singkat, logis, dan sesuai konten soal.` +
     (params.includeImages
-      ? `\nWAJIB Soal Bergambar: Untuk setiap soal, sertakan field "imageSvg" berupa kode SVG edukatif yang valid (<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 260" width="480" height="260">...</svg>) yang angka/labelnya COCOK PERSIS dengan pertanyaan dan pembahasan. ${chosenStyleGuide}`
+      ? useRasterImage
+        ? `\nWAJIB Soal Bergambar: Untuk setiap soal, sertakan field "imagePrompt" (deskripsi singkat ilustrasi dalam bahasa Inggris untuk image generator agar akurat dengan angka/konsep soal) DAN field cadangan "imageSvg" (<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 260" width="480" height="260">...</svg>). ${chosenStyleGuide}`
+        : `\nWAJIB Soal Bergambar: Untuk setiap soal, sertakan field "imageSvg" berupa kode SVG edukatif yang valid (<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 260" width="480" height="260">...</svg>) yang angka/labelnya COCOK PERSIS dengan pertanyaan dan pembahasan. ${chosenStyleGuide}`
       : '');
 
   let rawText = '[]';
@@ -806,6 +941,10 @@ export async function generateSmpQuestions(params: {
     if (params.includeImages) {
       itemProperties.imageSvg = { type: Type.STRING };
       requiredFields.push('imageSvg');
+      if (useRasterImage) {
+        itemProperties.imagePrompt = { type: Type.STRING };
+        requiredFields.push('imagePrompt');
+      }
     }
 
     if (params.questionType === 'single_choice' || params.questionType === 'complex_choice') {
@@ -873,6 +1012,7 @@ export async function generateSmpQuestions(params: {
           ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
           : {}),
         temperature: 0.4,
+        maxOutputTokens: 8192,
         systemInstruction:
           'Penyusun soal SMP Kurikulum Merdeka. Jawab ringkas, akurat secara ilmiah/matematis, bebas ambigu.',
         responseMimeType: 'application/json',
@@ -893,21 +1033,38 @@ export async function generateSmpQuestions(params: {
       model: routing.questionGenModel,
       systemInstruction:
         'Anda adalah penyusun soal profesional SMP Indonesia. Kembalikan HANYA JSON Array berisi objek dengan field: prompt, topic, points, explanation, options ([{id,label,text}]), correctChoice, correctChoices, statements ([{id,text,correct}]), matchingPairs ([{id,left,right}]), rubric' +
-        (params.includeImages ? ', imageSvg (kode SVG edukatif viewBox="0 0 480 260" tanpa script).' : '.'),
+        (params.includeImages
+          ? useRasterImage
+            ? ', imagePrompt (deskripsi gambar dalam bahasa Inggris), imageSvg (kode SVG edukatif viewBox="0 0 480 260" tanpa script).'
+            : ', imageSvg (kode SVG edukatif viewBox="0 0 480 260" tanpa script).'
+          : '.'),
       userPrompt,
     });
   }
 
-  const parsedJson = JSON.parse(rawText);
-  const raw = (Array.isArray(parsedJson) ? parsedJson : parsedJson?.questions || []) as Array<
-    Record<string, unknown>
-  >;
+  const raw = extractJsonArraySafe(rawText);
+  const results: Array<Partial<Question>> = [];
 
-  return raw.map((item, idx) => {
+  for (let idx = 0; idx < raw.length; idx++) {
+    const item = raw[idx];
+    let resolvedImageUrl: string | null = null;
+    if (params.includeImages) {
+      if (useRasterImage) {
+        resolvedImageUrl = await generateRasterQuestionImage(
+          routing.questionGenProvider,
+          String(item.imagePrompt || item.prompt || ''),
+          String(params.imageStyle || 'auto')
+        );
+      }
+      if (!resolvedImageUrl) {
+        resolvedImageUrl = sanitizeGeneratedSvg(item.imageSvg);
+      }
+    }
+
     const base: Partial<Question> = {
       type: params.questionType,
       prompt: String(item.prompt || ''),
-      imageUrl: params.includeImages ? sanitizeGeneratedSvg(item.imageSvg) : null,
+      imageUrl: resolvedImageUrl,
       topic: String(item.topic || params.topic),
       difficulty: params.difficulty,
       points: Math.max(5, Math.min(30, Number(item.points) || 15)),
@@ -956,8 +1113,9 @@ export async function generateSmpQuestions(params: {
       );
     }
 
-    return base;
-  });
+    results.push(base);
+  }
+  return results;
 }
 
 export async function suggestEssayGrade(params: {

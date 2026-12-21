@@ -435,6 +435,7 @@ export interface SchoolBranding {
   accentColor: string;
   bgPattern?: CbtBgPattern;
   showDemoAccounts: boolean;
+  showCreatedBy?: boolean;
   demoAdminName?: string;
 }
 

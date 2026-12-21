@@ -23,6 +23,7 @@ export const DEFAULT_SCHOOL_BRANDING: SchoolBranding = {
   accentColor: '#1D4ED8',
   bgPattern: 'default',
   showDemoAccounts: true,
+  showCreatedBy: true,
 };
 
 export const BG_PATTERN_OPTIONS: Array<{

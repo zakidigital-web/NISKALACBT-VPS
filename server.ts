@@ -630,6 +630,10 @@ function getSchoolBranding(): SchoolBranding {
       typeof saved.showDemoAccounts === 'boolean'
         ? saved.showDemoAccounts
         : DEFAULT_SCHOOL_BRANDING.showDemoAccounts,
+    showCreatedBy:
+      typeof saved.showCreatedBy === 'boolean'
+        ? saved.showCreatedBy
+        : DEFAULT_SCHOOL_BRANDING.showCreatedBy,
     demoAdminName: primaryAdmin?.name || 'Admin Utama',
   };
 }
@@ -734,6 +738,10 @@ app.put('/api/branding', requireAuth(['admin']), (req: AuthRequest, res) => {
       typeof body.showDemoAccounts === 'boolean'
         ? body.showDemoAccounts
         : current.showDemoAccounts,
+    showCreatedBy:
+      typeof body.showCreatedBy === 'boolean'
+        ? body.showCreatedBy
+        : current.showCreatedBy,
   };
 
   saveSchoolBranding(next);
@@ -3919,7 +3927,7 @@ app.delete('/api/questions/:id', requireAuth(['admin', 'teacher']), (req: AuthRe
 // ========================
 app.post('/api/ai/generate-questions', requireAuth(['admin', 'teacher']), async (req, res) => {
   try {
-    const { subject, gradeLevel, topic, questionType, difficulty, count, includeImages, imageStyle } = req.body as {
+    const { subject, gradeLevel, topic, questionType, difficulty, count, includeImages, imageStyle, imageFormat } = req.body as {
       subject: string;
       gradeLevel: string;
       topic: string;
@@ -3928,6 +3936,7 @@ app.post('/api/ai/generate-questions', requireAuth(['admin', 'teacher']), async 
       count: number;
       includeImages?: boolean;
       imageStyle?: string;
+      imageFormat?: 'svg' | 'raster';
     };
 
     if (!subject || !topic) {
@@ -3941,9 +3950,10 @@ app.post('/api/ai/generate-questions', requireAuth(['admin', 'teacher']), async 
       topic,
       questionType: questionType || 'single_choice',
       difficulty: difficulty || 'sedang',
-      count: count || 2,
+      count: Math.min(10, Math.max(1, Number(count) || 2)),
       includeImages: Boolean(includeImages),
       imageStyle: typeof imageStyle === 'string' ? imageStyle : 'auto',
+      imageFormat: imageFormat === 'svg' ? 'svg' : 'raster',
     });
 
     res.json({ questions: generated });
@@ -6924,6 +6934,128 @@ app.post('/api/admin/backup/reset', requireAuth(['admin']), (req: AuthRequest, r
     overview: getBackupOverview(nextBranding.schoolName),
     branding: nextBranding,
   });
+});
+
+const GITHUB_VPS_REPO_URL = 'https://github.com/zakidigital-web/NISKALACBT-VPS.git';
+
+function runGitCmd(args: string[], timeoutMs = 25000): string {
+  return execFileSync('git', args, {
+    cwd: process.cwd(),
+    encoding: 'utf8',
+    timeout: timeoutMs,
+  }).trim();
+}
+
+app.get('/api/admin/system/update-status', requireAuth(['admin']), (_req, res) => {
+  try {
+    const hasGit = fs.existsSync(path.resolve(process.cwd(), '.git'));
+    if (!hasGit) {
+      res.json({
+        supported: true,
+        gitInitialized: false,
+        currentCommit: 'zip-release',
+        branch: 'main',
+        remoteUrl: GITHUB_VPS_REPO_URL,
+        behindCount: 0,
+        pendingCommits: [],
+        checkedAt: new Date().toISOString(),
+        note: 'Folder belum terhubung ke .git. Klik "Update dari GitHub" untuk menghubungkan ke repo resmi dan menarik pembaruan terbaru.',
+      });
+      return;
+    }
+
+    const currentCommit = runGitCmd(['rev-parse', '--short', 'HEAD']);
+    const branch = runGitCmd(['rev-parse', '--abbrev-ref', 'HEAD']) || 'main';
+    let remoteUrl = GITHUB_VPS_REPO_URL;
+    try {
+      remoteUrl = runGitCmd(['config', '--get', 'remote.origin.url']) || GITHUB_VPS_REPO_URL;
+    } catch {
+      // fallback
+    }
+    runGitCmd(['fetch', '--quiet', 'origin', 'main'], 20000);
+    const behindRaw = runGitCmd(['rev-list', '--count', 'HEAD..origin/main']);
+    const behindCount = Number(behindRaw) || 0;
+    const logRaw =
+      behindCount > 0 ? runGitCmd(['log', '-n', '5', '--oneline', 'HEAD..origin/main']) : '';
+    const pendingCommits = logRaw ? logRaw.split('\n').filter(Boolean) : [];
+
+    res.json({
+      supported: true,
+      gitInitialized: true,
+      currentCommit,
+      branch,
+      remoteUrl,
+      behindCount,
+      pendingCommits,
+      checkedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Gagal memeriksa pembaruan dari GitHub.',
+    });
+  }
+});
+
+app.post('/api/admin/system/update-apply', requireAuth(['admin']), (req: AuthRequest, res) => {
+  try {
+    const cwd = process.cwd();
+    const hasGit = fs.existsSync(path.resolve(cwd, '.git'));
+    let previousCommit = 'zip-release';
+
+    if (!hasGit) {
+      runGitCmd(['init', '-b', 'main']);
+      runGitCmd(['remote', 'add', 'origin', GITHUB_VPS_REPO_URL]);
+      runGitCmd(['fetch', 'origin', 'main'], 30000);
+      runGitCmd(['reset', '--hard', 'origin/main']);
+    } else {
+      previousCommit = runGitCmd(['rev-parse', '--short', 'HEAD']);
+      runGitCmd(['fetch', 'origin', 'main'], 30000);
+      runGitCmd(['pull', '--ff-only', 'origin', 'main'], 30000);
+    }
+
+    const newCommit = runGitCmd(['rev-parse', '--short', 'HEAD']);
+    const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+    execFileSync(npmBin, ['install', '--no-audit', '--no-fund'], {
+      cwd,
+      encoding: 'utf8',
+      timeout: 120000,
+    });
+    const buildOutput = execFileSync(npmBin, ['run', 'build'], {
+      cwd,
+      encoding: 'utf8',
+      timeout: 120000,
+    });
+
+    recordAuditLog({
+      actorId: req.user!.id,
+      actorName: req.user!.name,
+      actorRole: req.user!.role,
+      category: 'backup',
+      action: 'Memperbarui Aplikasi Mandiri dari GitHub',
+      targetLabel: `${previousCommit} -> ${newCommit}`,
+    });
+
+    res.json({
+      updated: true,
+      previousCommit,
+      newCommit,
+      restarting: true,
+      message: `Berhasil diperbarui ke commit ${newCommit} dan selesai build. Server sedang restart otomatis.`,
+      buildTail: String(buildOutput || '').slice(-400),
+    });
+
+    // Restart process cleanly so PM2 / aaPanel Node daemon reloads updated dist & server.ts
+    setTimeout(() => {
+      process.exit(0);
+    }, 1200);
+  } catch (err) {
+    res.status(500).json({
+      error:
+        err instanceof Error
+          ? `Gagal update dari GitHub: ${err.message}`
+          : 'Gagal memperbarui aplikasi dari GitHub.',
+    });
+  }
 });
 
 app.get('/api/admin/simulations', requireAuth(['admin', 'teacher']), (_req, res) => {

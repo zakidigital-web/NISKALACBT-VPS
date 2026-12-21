@@ -131,6 +131,7 @@ export const TeacherQuestionBank: React.FC<TeacherQuestionBankProps> = ({
   const [aiImageStyle, setAiImageStyle] = useState<
     'auto' | 'diagram_2d' | 'isometric_3d' | 'caricature' | 'infographic' | 'sketch'
   >('auto');
+  const [aiImageFormat, setAiImageFormat] = useState<'raster' | 'svg'>('raster');
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiPreview, setAiPreview] = useState<Array<Partial<Question>>>([]);
 
@@ -680,9 +681,10 @@ export const TeacherQuestionBank: React.FC<TeacherQuestionBankProps> = ({
             topic: aiTopic,
             questionType: aiType,
             difficulty: aiDifficulty,
-            count: Math.max(1, Math.min(20, Number(aiCount) || 2)),
+            count: Math.max(1, Math.min(10, Number(aiCount) || 2)),
             includeImages: aiIncludeImages,
             imageStyle: aiIncludeImages ? aiImageStyle : undefined,
+            imageFormat: aiIncludeImages ? aiImageFormat : undefined,
           }),
         }
       );
@@ -1834,20 +1836,20 @@ export const TeacherQuestionBank: React.FC<TeacherQuestionBankProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
-                  Jumlah (1–20) &amp; Level
+                  Jumlah (1–10) &amp; Level
                 </label>
                 <div className="mt-1 grid grid-cols-2 gap-1.5">
                   <input
                     type="number"
                     min={1}
-                    max={20}
+                    max={10}
                     value={aiCount}
                     onChange={(e) => {
                       const raw = Number(e.target.value);
                       if (Number.isNaN(raw)) return;
-                      setAiCount(Math.max(1, Math.min(20, Math.floor(raw))));
+                      setAiCount(Math.max(1, Math.min(10, Math.floor(raw))));
                     }}
-                    placeholder="1–20"
+                    placeholder="1–10"
                     className="rounded-lg border border-slate-200 px-2.5 py-2 font-mono text-sm"
                   />
                   <select
@@ -1873,9 +1875,9 @@ export const TeacherQuestionBank: React.FC<TeacherQuestionBankProps> = ({
                     className="mt-0.5 h-4 w-4 accent-[#1D4ED8]"
                   />
                   <span>
-                    <strong className="text-[#0F294D]">Sertakan Soal Bergambar (Ilustrasi SVG)</strong>
+                    <strong className="text-[#0F294D]">Sertakan Soal Bergambar (AI Image / SVG)</strong>
                     <span className="block text-[11px] text-slate-500">
-                      AI otomatis membuat ilustrasi gambar yang cocok dengan soal dan penjelasannya.
+                      AI otomatis membuat ilustrasi gambar (PNG non-SVG atau SVG vektor) yang cocok dengan soal dan penjelasannya.
                     </span>
                   </span>
                 </label>
@@ -1894,10 +1896,36 @@ export const TeacherQuestionBank: React.FC<TeacherQuestionBankProps> = ({
               </div>
 
               {aiIncludeImages && (
-                <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3.5 space-y-2">
-                  <p className="text-xs font-semibold text-[#0F294D]">
-                    Pilih Model / Gaya Gambar AI
-                  </p>
+                <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3.5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-[#0F294D]">
+                      Format &amp; Model Gambar AI
+                    </p>
+                    <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-[11px] font-semibold">
+                      <button
+                        type="button"
+                        onClick={() => setAiImageFormat('raster')}
+                        className={`rounded-md px-2.5 py-1 cursor-pointer transition-colors ${
+                          aiImageFormat === 'raster'
+                            ? 'bg-[#1D4ED8] text-white'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        Non-SVG (PNG AI)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAiImageFormat('svg')}
+                        className={`rounded-md px-2.5 py-1 cursor-pointer transition-colors ${
+                          aiImageFormat === 'svg'
+                            ? 'bg-[#1D4ED8] text-white'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        SVG Edukatif
+                      </button>
+                    </div>
+                  </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
                     {[
                       { id: 'auto', label: 'Otomatis', desc: 'Sesuai materi' },

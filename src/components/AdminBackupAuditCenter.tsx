@@ -103,6 +103,69 @@ export const AdminBackupAuditCenter: React.FC<AdminBackupAuditCenterProps> = ({
   const [overview, setOverview] = useState<BackupOverview | null>(null);
   const [loadingOverview, setLoadingOverview] = useState(true);
   const [exportingBackup, setExportingBackup] = useState(false);
+
+  // GitHub Self-Update state
+  const [updateStatus, setUpdateStatus] = useState<{
+    supported: boolean;
+    gitInitialized?: boolean;
+    currentCommit?: string;
+    branch?: string;
+    remoteUrl?: string;
+    behindCount?: number;
+    pendingCommits?: string[];
+    checkedAt?: string;
+    note?: string;
+    reason?: string;
+  } | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [applyingUpdate, setApplyingUpdate] = useState(false);
+  const [updateNotice, setUpdateNotice] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  const handleCheckSystemUpdate = async () => {
+    setCheckingUpdate(true);
+    setUpdateNotice(null);
+    try {
+      const res = await apiFetch<NonNullable<typeof updateStatus>>('/api/admin/system/update-status');
+      setUpdateStatus(res);
+    } catch (err) {
+      setUpdateNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Gagal memeriksa pembaruan GitHub.',
+      });
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
+
+  const handleApplySystemUpdate = async () => {
+    setApplyingUpdate(true);
+    setUpdateNotice(null);
+    try {
+      const res = await apiFetch<{
+        updated: boolean;
+        previousCommit: string;
+        newCommit: string;
+        message: string;
+      }>('/api/admin/system/update-apply', { method: 'POST' });
+      setUpdateNotice({
+        type: 'success',
+        text: res.message || `Berhasil diperbarui (${res.previousCommit} -> ${res.newCommit}).`,
+      });
+      setTimeout(() => {
+        void handleCheckSystemUpdate();
+      }, 4500);
+    } catch (err) {
+      setUpdateNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Gagal menerapkan update dari GitHub.',
+      });
+    } finally {
+      setApplyingUpdate(false);
+    }
+  };
   const [optimizingDb, setOptimizingDb] = useState(false);
   const [downloadingSnapshots, setDownloadingSnapshots] = useState(false);
   const [snapshotSummary, setSnapshotSummary] = useState<{
@@ -614,6 +677,104 @@ export const AdminBackupAuditCenter: React.FC<AdminBackupAuditCenterProps> = ({
               <span>{backupNotice.text}</span>
             </div>
           )}
+
+          {/* GitHub Self-Update Card */}
+          <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <RefreshCw className="h-4.5 w-4.5 text-[#1D4ED8]" />
+                  <h2 className="font-display text-base font-bold text-[#0F294D]">
+                    Pembaruan Aplikasi Mandiri (GitHub)
+                  </h2>
+                </div>
+                <p className="text-xs text-slate-600">
+                  Cek dan tarik pembaruan kode terbaru langsung dari repositori GitHub tanpa SSH manual (khusus server VPS).
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={checkingUpdate || applyingUpdate}
+                  onClick={() => void handleCheckSystemUpdate()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#0F294D] hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${checkingUpdate ? 'animate-spin' : ''}`} />
+                  {checkingUpdate ? 'Memeriksa...' : 'Cek Pembaruan'}
+                </button>
+                {updateStatus?.supported && (
+                  <button
+                    type="button"
+                    disabled={applyingUpdate || checkingUpdate}
+                    onClick={() => void handleApplySystemUpdate()}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F294D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#173B6E] cursor-pointer disabled:opacity-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    {applyingUpdate ? 'Memperbarui & Build...' : 'Update dari GitHub'}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {updateNotice && (
+              <div
+                className={`flex items-start gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-medium ${
+                  updateNotice.type === 'success'
+                    ? 'border-emerald-200 bg-emerald-50 text-[#15803D]'
+                    : 'border-red-200 bg-red-50 text-[#B91C1C]'
+                }`}
+              >
+                {updateNotice.type === 'success' ? (
+                  <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
+                ) : (
+                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                )}
+                <span>{updateNotice.text}</span>
+              </div>
+            )}
+
+            {updateStatus && (
+              <div className="rounded-lg border border-slate-200 bg-[#F8FAFC] p-3.5 text-xs space-y-1.5">
+                {!updateStatus.supported ? (
+                  <p className="text-slate-600">{updateStatus.reason}</p>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-700">
+                      <span>
+                        Commit Saat Ini:{' '}
+                        <strong className="font-mono text-[#0F294D]">
+                          {updateStatus.currentCommit || '-'}
+                        </strong>
+                      </span>
+                      <span>
+                        Branch: <strong className="font-mono">{updateStatus.branch || 'main'}</strong>
+                      </span>
+                      <span>
+                        Status:{' '}
+                        {updateStatus.behindCount && updateStatus.behindCount > 0 ? (
+                          <strong className="text-amber-700">
+                            Tersedia {updateStatus.behindCount} pembaruan baru
+                          </strong>
+                        ) : (
+                          <strong className="text-[#15803D]">Sudah versi terbaru</strong>
+                        )}
+                      </span>
+                    </div>
+                    {updateStatus.note && (
+                      <p className="text-amber-700">{updateStatus.note}</p>
+                    )}
+                    {updateStatus.pendingCommits && updateStatus.pendingCommits.length > 0 && (
+                      <ul className="list-disc pl-5 font-mono text-[11px] text-slate-600 pt-1">
+                        {updateStatus.pendingCommits.map((c) => (
+                          <li key={c}>{c}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
 
           {/* Export Card */}
           <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-5">
