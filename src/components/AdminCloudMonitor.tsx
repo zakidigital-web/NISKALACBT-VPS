@@ -13,6 +13,7 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
   Square,
   StopCircle,
   Timer,
@@ -94,6 +95,7 @@ export const AdminCloudMonitor: React.FC<AdminCloudMonitorProps> = ({
   const [autoUnlockMinutes, setAutoUnlockMinutes] = useState<number>(0);
   const [customAutoUnlockInput, setCustomAutoUnlockInput] = useState<string>('5');
   const [logFilter, setLogFilter] = useState<'all' | 'anticheat' | 'critical'>('all');
+  const [showMonitorSettings, setShowMonitorSettings] = useState(false);
   const [savingAutoUnlock, setSavingAutoUnlock] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -600,140 +602,233 @@ export const AdminCloudMonitor: React.FC<AdminCloudMonitorProps> = ({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2.5 text-xs shrink-0 border-t border-slate-100 pt-3 lg:border-t-0 lg:pt-0">
+          <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2 text-xs shrink-0 border-t border-slate-100 pt-3 lg:border-t-0 lg:pt-0">
             <span
-              className={`inline-flex items-center gap-1.5 font-semibold ${
+              className={`inline-flex items-center gap-1.5 font-semibold mr-1 ${
                 wsConnected ? 'text-[#15803D]' : 'text-[#B45309]'
               }`}
             >
               <ShieldCheck className="h-4 w-4 shrink-0" />
-              {wsConnected ? 'Cloud Live Terhubung' : 'Menyambungkan Ulang...'}
+              <span className="hidden sm:inline">{wsConnected ? 'Cloud Live' : 'Menyambungkan...'}</span>
             </span>
             <button
               type="button"
+              onClick={() => setCameraGridView((v) => !v)}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 min-h-[38px] text-xs font-semibold whitespace-nowrap cursor-pointer ${
+                cameraGridView
+                  ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white'
+                  : 'border-slate-200 bg-white text-[#0F294D] hover:bg-slate-50'
+              }`}
+            >
+              <Camera className="h-3.5 w-3.5" />
+              {cameraGridView ? 'Tutup Kamera' : 'Galeri Kamera'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowMonitorSettings((v) => !v)}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 min-h-[38px] text-xs font-semibold whitespace-nowrap cursor-pointer ${
+                showMonitorSettings
+                  ? 'border-[#0F294D] bg-[#0F294D] text-white'
+                  : 'border-slate-200 bg-white text-[#0F294D] hover:bg-slate-50'
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              Pengaturan
+            </button>
+            <button
+              type="button"
               onClick={() => void loadMonitor()}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 min-h-[40px] text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 min-h-[38px] text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap cursor-pointer"
+              title="Muat ulang data sesi"
             >
               <RefreshCw className="h-3.5 w-3.5" />
-              Muat Ulang
+              <span className="hidden sm:inline">Muat Ulang</span>
             </button>
           </div>
         </div>
 
-        {/* Instant Camera AI Proctoring & Optional Token Policy Controls for Selected Exam */}
-        {selectedExam && (
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-lg border border-slate-200 bg-[#F8FAFC] p-3">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F294D] whitespace-nowrap">
-                <Camera className="h-3.5 w-3.5 text-[#1D4ED8]" />
-                Pengawasan Kamera:
-              </span>
-              <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 rounded-lg bg-white border border-slate-200 p-0.5">
-                {[
-                  {
-                    label: 'Kamera + AI',
-                    active: selectedExam.proctoringEnabled && selectedExam.aiProctoringEnabled !== false,
-                    onClick: () =>
-                      void handleUpdateExamPolicy({ proctoringEnabled: true, aiProctoringEnabled: true }),
-                  },
-                  {
-                    label: 'Kamera (Non-AI)',
-                    active: selectedExam.proctoringEnabled && selectedExam.aiProctoringEnabled === false,
-                    onClick: () =>
-                      void handleUpdateExamPolicy({ proctoringEnabled: true, aiProctoringEnabled: false }),
-                  },
-                  {
-                    label: 'Tanpa Kamera',
-                    active: !selectedExam.proctoringEnabled,
-                    onClick: () =>
-                      void handleUpdateExamPolicy({ proctoringEnabled: false, aiProctoringEnabled: false }),
-                  },
-                ].map((opt) => (
-                  <button
-                    key={opt.label}
-                    type="button"
-                    disabled={updatingPolicy}
-                    onClick={opt.onClick}
-                    className={`rounded-md px-2.5 min-h-[34px] text-[11px] sm:text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors disabled:opacity-50 ${
-                      opt.active
-                        ? 'bg-[#0F294D] text-white'
-                        : 'text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+        {/* Collapsible Proctoring Policy, Auto-Unlock & Room Extra Time Settings */}
+        {showMonitorSettings && (
+          <div className="space-y-3 rounded-xl border border-slate-200 bg-[#F8FAFC] p-3.5 sm:p-4">
+            {selectedExam && (
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-200 pb-3">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F294D] whitespace-nowrap">
+                    <Camera className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                    Pengawasan Kamera:
+                  </span>
+                  <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 rounded-lg bg-white border border-slate-200 p-0.5">
+                    {[
+                      {
+                        label: 'Kamera + AI',
+                        active: selectedExam.proctoringEnabled && selectedExam.aiProctoringEnabled !== false,
+                        onClick: () =>
+                          void handleUpdateExamPolicy({ proctoringEnabled: true, aiProctoringEnabled: true }),
+                      },
+                      {
+                        label: 'Kamera (Non-AI)',
+                        active: selectedExam.proctoringEnabled && selectedExam.aiProctoringEnabled === false,
+                        onClick: () =>
+                          void handleUpdateExamPolicy({ proctoringEnabled: true, aiProctoringEnabled: false }),
+                      },
+                      {
+                        label: 'Tanpa Kamera',
+                        active: !selectedExam.proctoringEnabled,
+                        onClick: () =>
+                          void handleUpdateExamPolicy({ proctoringEnabled: false, aiProctoringEnabled: false }),
+                      },
+                    ].map((opt) => (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        disabled={updatingPolicy}
+                        onClick={opt.onClick}
+                        className={`rounded-md px-2.5 min-h-[34px] text-[11px] sm:text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors disabled:opacity-50 ${
+                          opt.active
+                            ? 'bg-[#0F294D] text-white'
+                            : 'text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F294D] whitespace-nowrap">
-                <KeyRound className="h-3.5 w-3.5 text-[#1D4ED8]" />
-                Token Masuk:
-              </span>
-              <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 rounded-lg bg-white border border-slate-200 p-0.5">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F294D] whitespace-nowrap">
+                    <KeyRound className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                    Token Masuk:
+                  </span>
+                  <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 rounded-lg bg-white border border-slate-200 p-0.5">
+                    <button
+                      type="button"
+                      disabled={updatingPolicy}
+                      onClick={() => void handleUpdateExamPolicy({ requireToken: true })}
+                      className={`rounded-md px-2.5 min-h-[34px] text-[11px] sm:text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-50 ${
+                        selectedExam.requireToken !== false
+                          ? 'bg-[#1D4ED8] text-white'
+                          : 'text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      Wajib Token
+                    </button>
+                    <button
+                      type="button"
+                      disabled={updatingPolicy}
+                      onClick={() => void handleUpdateExamPolicy({ requireToken: false })}
+                      className={`rounded-md px-2.5 min-h-[34px] text-[11px] sm:text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-50 ${
+                        selectedExam.requireToken === false
+                          ? 'bg-[#15803D] text-white'
+                          : 'text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      Opsional (Tanpa Token)
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div className="space-y-0.5 min-w-0">
+                <div className="flex items-center gap-2 text-xs font-bold text-[#0F294D]">
+                  <Timer className="h-4 w-4 text-[#1D4ED8] shrink-0" />
+                  Buka Kunci Otomatis &amp; Tambah Waktu Ruang
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  {autoUnlockMode === 'manual'
+                    ? 'Mode Manual: Peserta terkunci dibuka oleh proktor.'
+                    : autoUnlockMode === 'progressive'
+                      ? `Bertahap (basis ${autoUnlockMinutes} mnt): ke-1 ${autoUnlockMinutes} mnt, ke-2 ${autoUnlockMinutes * 2} mnt.`
+                      : `Otomatis Custom: Terbuka otomatis setelah ${autoUnlockMinutes} menit.`}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="inline-flex items-center gap-1 rounded-lg bg-white border border-slate-200 p-0.5">
+                  {[
+                    { id: 'manual' as AutoUnlockMode, label: 'Manual' },
+                    { id: 'custom' as AutoUnlockMode, label: 'Auto Custom' },
+                    { id: 'progressive' as AutoUnlockMode, label: 'Auto Bertahap' },
+                  ].map((opt) => {
+                    const active = autoUnlockMode === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        disabled={savingAutoUnlock}
+                        onClick={() => {
+                          if (opt.id === 'manual') {
+                            void handleSetAutoUnlock('manual', 0);
+                          } else {
+                            const mins = Math.max(
+                              1,
+                              Math.min(120, Number(customAutoUnlockInput) || autoUnlockMinutes || 5)
+                            );
+                            void handleSetAutoUnlock(opt.id, mins);
+                          }
+                        }}
+                        className={`rounded-md px-2.5 min-h-[32px] text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60 ${
+                          active
+                            ? 'bg-[#0F294D] text-white shadow-xs'
+                            : 'text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {autoUnlockMode !== 'manual' && (
+                  <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white p-0.5">
+                    <input
+                      type="number"
+                      min={1}
+                      max={120}
+                      value={customAutoUnlockInput}
+                      onChange={(e) => setCustomAutoUnlockInput(e.target.value)}
+                      aria-label="Menit buka kunci otomatis"
+                      className="w-14 rounded border border-slate-200 bg-white px-2 py-1 font-mono text-xs font-bold text-[#0F294D] text-center focus:border-[#1D4ED8] focus:outline-none"
+                    />
+                    <span className="text-[11px] font-medium text-slate-500">mnt</span>
+                    <button
+                      type="button"
+                      disabled={savingAutoUnlock}
+                      onClick={() =>
+                        void handleSetAutoUnlock(
+                          autoUnlockMode,
+                          Math.max(1, Math.min(120, Number(customAutoUnlockInput) || 5))
+                        )
+                      }
+                      className="rounded-md bg-[#1D4ED8] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#1E40AF] cursor-pointer disabled:opacity-50"
+                    >
+                      Terapkan
+                    </button>
+                  </div>
+                )}
+
                 <button
                   type="button"
-                  disabled={updatingPolicy}
-                  onClick={() => void handleUpdateExamPolicy({ requireToken: true })}
-                  className={`rounded-md px-2.5 min-h-[34px] text-[11px] sm:text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-50 ${
-                    selectedExam.requireToken !== false
-                      ? 'bg-[#1D4ED8] text-white'
-                      : 'text-slate-600 hover:bg-slate-50'
-                  }`}
+                  disabled={activeSessionRooms.length === 0}
+                  onClick={() => {
+                    setExtraTimeRoom(activeSessionRooms[0] || 'ALL');
+                    setExtraTimeMinutes(15);
+                    setExtraTimeModal({ mode: 'room' });
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 min-h-[34px] text-xs font-semibold text-[#0F294D] hover:bg-slate-50 disabled:opacity-45 whitespace-nowrap cursor-pointer"
                 >
-                  Wajib Token
-                </button>
-                <button
-                  type="button"
-                  disabled={updatingPolicy}
-                  onClick={() => void handleUpdateExamPolicy({ requireToken: false })}
-                  className={`rounded-md px-2.5 min-h-[34px] text-[11px] sm:text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-50 ${
-                    selectedExam.requireToken === false
-                      ? 'bg-[#15803D] text-white'
-                      : 'text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  Opsional (Tanpa Token)
+                  <Plus className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                  + Waktu Ruang
                 </button>
               </div>
             </div>
           </div>
         )}
-
-        {/* Cross-Grade Segmented Filter Bar (Responsive Grid on Mobile -> Flex on SM+) */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-t border-slate-100 pt-3.5">
-          <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 rounded-lg bg-slate-100 p-1 w-full sm:w-fit">
-            {[
-              { id: 'all', label: 'Semua Jenjang' },
-              { id: 'Kelas VII', label: 'Kelas VII' },
-              { id: 'Kelas VIII', label: 'Kelas VIII' },
-              { id: 'Kelas IX', label: 'Kelas IX' },
-            ].map((g) => (
-              <button
-                key={g.id}
-                type="button"
-                onClick={() => setGradeFilter(g.id)}
-                className={`rounded-md px-3 min-h-[38px] sm:min-h-[34px] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                  gradeFilter === g.id
-                    ? 'bg-white text-[#0F294D] shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {g.label}
-              </button>
-            ))}
-          </div>
-          <p className="text-xs text-slate-500">
-            Pantauan aktif:{' '}
-            <strong className="text-slate-800">
-              {gradeFilter === 'all' ? 'Kelas VII, VIII & IX' : gradeFilter}
-            </strong>
-          </p>
-        </div>
       </div>
 
-      {/* Live Proctoring KPI Strip */}
+      {/* Single Interactive 5-Card Live KPI Strip (Click to Filter Status) */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
         <button
           type="button"
@@ -760,7 +855,7 @@ export const AdminCloudMonitor: React.FC<AdminCloudMonitorProps> = ({
         >
           <p className="text-[11px] font-semibold text-slate-500">Sedang Ujian</p>
           <p className="mt-1 font-mono text-xl font-bold text-[#1D4ED8] tabular-nums">
-            {sessions.filter((s) => s.status === 'in_progress').length}
+            {activeCount}
           </p>
         </button>
         <button
@@ -786,172 +881,66 @@ export const AdminCloudMonitor: React.FC<AdminCloudMonitorProps> = ({
               : 'border-slate-200 bg-white hover:bg-slate-50'
           }`}
         >
-          <p className="text-[11px] font-semibold text-slate-500">Selesai</p>
+          <p className="text-[11px] font-semibold text-slate-500">Selesai &amp; E2EE</p>
           <p className="mt-1 font-mono text-xl font-bold text-[#15803D] tabular-nums">
-            {sessions.filter((s) => s.status === 'submitted' || s.status === 'graded').length}
+            {completedCount}
           </p>
         </button>
         <div className="col-span-2 sm:col-span-1 rounded-xl border border-slate-200 bg-white p-3">
-          <p className="text-[11px] font-semibold text-slate-500">Total Pelanggaran</p>
-          <p className="mt-1 font-mono text-xl font-bold text-amber-700 tabular-nums">
-            {sessions.reduce((acc, s) => acc + Number(s.violationsCount || 0), 0)}
+          <p className="text-[11px] font-semibold text-slate-500">Integritas · Pelanggaran</p>
+          <p className="mt-1 font-mono text-xl font-bold text-[#0F294D] tabular-nums">
+            {avgIntegrity}%
+            <span className="ml-1.5 text-xs font-semibold text-amber-700">
+              ({sessions.reduce((acc, s) => acc + Number(s.violationsCount || 0), 0)}x)
+            </span>
           </p>
         </div>
       </div>
 
-      {/* Auto-Unlock Schedule (Custom Minutes) + Bulk Unlock Controls */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-1 min-w-0">
-            <div className="flex items-center gap-2 text-xs font-bold text-[#0F294D]">
-              <Timer className="h-4 w-4 text-[#1D4ED8] shrink-0" />
-              Pengaturan Buka Kunci Otomatis &amp; Massal
-            </div>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              {autoUnlockMode === 'manual'
-                ? 'Mode Manual: Peserta terkunci dibuka langsung oleh proktor.'
-                : autoUnlockMode === 'progressive'
-                  ? `Otomatis Bertahap aktif (basis ${autoUnlockMinutes} mnt): kunci ke-1 tunggu ${autoUnlockMinutes} mnt, ke-2 tunggu ${autoUnlockMinutes * 2} mnt, ke-3 tunggu ${autoUnlockMinutes * 3} mnt.`
-                  : `Otomatis Custom aktif: Setiap peserta yang terkunci akan terbuka otomatis setelah ${autoUnlockMinutes} menit.`}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <div className="inline-flex items-center gap-1 rounded-lg bg-slate-100 p-1">
-              {[
-                { id: 'manual' as AutoUnlockMode, label: 'Manual' },
-                { id: 'custom' as AutoUnlockMode, label: 'Otomatis Custom' },
-                { id: 'progressive' as AutoUnlockMode, label: 'Otomatis Bertahap' },
-              ].map((opt) => {
-                const active = autoUnlockMode === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    disabled={savingAutoUnlock}
-                    onClick={() => {
-                      if (opt.id === 'manual') {
-                        void handleSetAutoUnlock('manual', 0);
-                      } else {
-                        const mins = Math.max(
-                          1,
-                          Math.min(120, Number(customAutoUnlockInput) || autoUnlockMinutes || 5)
-                        );
-                        void handleSetAutoUnlock(opt.id, mins);
-                      }
-                    }}
-                    className={`rounded-md px-3 min-h-[36px] text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer disabled:opacity-60 ${
-                      active
-                        ? 'bg-[#0F294D] text-white shadow-xs'
-                        : 'text-slate-700 hover:bg-white/70 hover:text-slate-900'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            {autoUnlockMode !== 'manual' && (
-              <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-[#F8FAFC] p-1">
-                <input
-                  type="number"
-                  min={1}
-                  max={120}
-                  value={customAutoUnlockInput}
-                  onChange={(e) => setCustomAutoUnlockInput(e.target.value)}
-                  aria-label="Menit buka kunci otomatis"
-                  className="w-16 rounded border border-slate-200 bg-white px-2 py-1 font-mono text-xs font-bold text-[#0F294D] text-center focus:border-[#1D4ED8] focus:outline-none"
-                />
-                <span className="text-[11px] font-medium text-slate-500">
-                  {autoUnlockMode === 'progressive' ? 'mnt / tahap' : 'menit'}
-                </span>
-                <button
-                  type="button"
-                  disabled={savingAutoUnlock}
-                  onClick={() =>
-                    void handleSetAutoUnlock(
-                      autoUnlockMode,
-                      Math.max(1, Math.min(120, Number(customAutoUnlockInput) || 5))
-                    )
-                  }
-                  className="rounded-md bg-[#1D4ED8] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#1E40AF] cursor-pointer disabled:opacity-50"
-                >
-                  Terapkan
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Bulk Selection Toolbar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-slate-100 pt-3.5">
+      {/* Contextual Bulk Unlock Bar (Only Shown When Locked Sessions Exist) */}
+      {lockedCount > 0 && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl border border-red-200 bg-red-50/70 px-4 py-2.5">
           <button
             type="button"
             onClick={toggleSelectAllLocked}
             disabled={visibleLockedIds.length === 0}
-            className="inline-flex items-center gap-2 text-xs font-semibold text-[#0F294D] hover:text-[#1D4ED8] disabled:opacity-45 cursor-pointer self-start min-h-[36px]"
+            className="inline-flex items-center gap-2 text-xs font-semibold text-[#0F294D] hover:text-[#1D4ED8] disabled:opacity-45 cursor-pointer self-start"
           >
             {allVisibleLockedSelected && visibleLockedIds.length > 0 ? (
-              <CheckSquare className="h-4.5 w-4.5 text-[#1D4ED8] shrink-0" />
+              <CheckSquare className="h-4 w-4 text-[#1D4ED8] shrink-0" />
             ) : (
-              <Square className="h-4.5 w-4.5 text-slate-400 shrink-0" />
+              <Square className="h-4 w-4 text-slate-400 shrink-0" />
             )}
             <span>
-              Centang Semua Terkunci ({visibleLockedIds.length})
+              Pilih Terkunci ({visibleLockedIds.length})
               {selectedLockedIds.length > 0 && ` · ${selectedLockedIds.length} dipilih`}
             </span>
           </button>
 
-          <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedLockedIds.length > 0 && (
+              <button
+                type="button"
+                disabled={bulkUnlocking}
+                onClick={() => void handleBulkUnlock('selected')}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-45 whitespace-nowrap cursor-pointer"
+              >
+                <LockOpen className="h-3.5 w-3.5" />
+                {bulkUnlocking ? 'Membuka...' : `Buka Terpilih (${selectedLockedIds.length})`}
+              </button>
+            )}
             <button
               type="button"
-              disabled={selectedLockedIds.length === 0 || bulkUnlocking}
-              onClick={() => void handleBulkUnlock('selected')}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 min-h-[42px] sm:min-h-[38px] text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-45 whitespace-nowrap cursor-pointer"
-            >
-              <LockOpen className="h-3.5 w-3.5" />
-              {bulkUnlocking
-                ? 'Membuka...'
-                : `Buka Kunci Terpilih (${selectedLockedIds.length})`}
-            </button>
-            <button
-              type="button"
-              disabled={lockedCount === 0 || bulkUnlocking}
+              disabled={bulkUnlocking}
               onClick={() => void handleBulkUnlock('all')}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#1D4ED8] bg-[#EFF6FF] px-3.5 min-h-[42px] sm:min-h-[38px] text-xs font-semibold text-[#1D4ED8] hover:bg-blue-100 disabled:opacity-45 whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#B91C1C] hover:bg-red-100 disabled:opacity-45 whitespace-nowrap cursor-pointer"
             >
               <LockOpen className="h-3.5 w-3.5" />
               Buka Semua Terkunci ({lockedCount})
             </button>
-            <button
-              type="button"
-              onClick={() => setCameraGridView((v) => !v)}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3.5 min-h-[42px] sm:min-h-[38px] text-xs font-semibold whitespace-nowrap cursor-pointer ${
-                cameraGridView
-                  ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white'
-                  : 'border-slate-200 bg-white text-[#0F294D] hover:bg-slate-50'
-              }`}
-            >
-              <Camera className="h-3.5 w-3.5" />
-              {cameraGridView ? 'Tutup Galeri Kamera' : 'Galeri Kamera Live'}
-            </button>
-            <button
-              type="button"
-              disabled={activeSessionRooms.length === 0}
-              onClick={() => {
-                setExtraTimeRoom(activeSessionRooms[0] || 'ALL');
-                setExtraTimeMinutes(15);
-                setExtraTimeModal({ mode: 'room' });
-              }}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 min-h-[42px] sm:min-h-[38px] text-xs font-semibold text-[#0F294D] hover:bg-slate-50 disabled:opacity-45 whitespace-nowrap cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5 text-[#1D4ED8]" />
-              Tambah Waktu per Ruang
-            </button>
           </div>
         </div>
-      </div>
+      )}
 
       {errorMsg && (
         <div className="flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-[#B91C1C]">
@@ -971,45 +960,10 @@ export const AdminCloudMonitor: React.FC<AdminCloudMonitorProps> = ({
         </div>
       )}
 
-      {/* 4-Column Live Cloud KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-          <p className="text-[11px] sm:text-xs font-medium text-slate-500">Sedang Mengerjakan</p>
-          <p className="mt-1.5 font-mono text-xl sm:text-2xl font-bold text-[#1D4ED8] tabular-nums">
-            {activeCount}
-          </p>
-          <p className="mt-1 text-[11px] sm:text-xs text-slate-500">Peserta aktif</p>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-          <p className="text-[11px] sm:text-xs font-medium text-slate-500">Terkunci</p>
-          <p className="mt-1.5 font-mono text-xl sm:text-2xl font-bold text-[#B91C1C] tabular-nums">
-            {lockedCount}
-          </p>
-          <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
-            {autoUnlockMinutes > 0 ? `Auto-buka ${autoUnlockMinutes} mnt` : 'Menunggu proktor'}
-          </p>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-          <p className="text-[11px] sm:text-xs font-medium text-slate-500">Selesai & E2EE</p>
-          <p className="mt-1.5 font-mono text-xl sm:text-2xl font-bold text-[#15803D] tabular-nums">
-            {completedCount}
-          </p>
-          <p className="mt-1 text-[11px] sm:text-xs text-slate-500">Terverifikasi</p>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-          <p className="text-[11px] sm:text-xs font-medium text-slate-500">Integritas AI</p>
-          <p className="mt-1.5 font-mono text-xl sm:text-2xl font-bold text-[#0F294D] tabular-nums">
-            {avgIntegrity}
-            <span className="text-xs sm:text-sm font-normal text-slate-400">/100</span>
-          </p>
-          <p className="mt-1 text-[11px] sm:text-xs text-slate-500">Rata-rata sesi</p>
-        </div>
-      </div>
-
       {/* Main Split: Live Student Grid + AI Proctoring Incident Stream */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 sm:gap-6">
         <div className="xl:col-span-8 space-y-4 min-w-0">
-          {/* Search & Status Filter */}
+          {/* Search & Cross-Grade Filter Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="relative flex-1 sm:max-w-sm">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -1022,24 +976,24 @@ export const AdminCloudMonitor: React.FC<AdminCloudMonitorProps> = ({
               />
             </div>
 
-            <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 rounded-lg bg-slate-100 p-1 w-full sm:w-fit">
+            <div className="grid grid-cols-4 sm:inline-flex items-center gap-1 rounded-lg bg-slate-100 p-1 w-full sm:w-fit">
               {[
-                { id: 'all', label: `Semua (${sessions.length})` },
-                { id: 'in_progress', label: `Aktif (${activeCount})` },
-                { id: 'locked', label: `Terkunci (${lockedCount})` },
-                { id: 'done', label: `Selesai (${completedCount})` },
-              ].map((t) => (
+                { id: 'all', label: 'Semua' },
+                { id: 'Kelas VII', label: 'VII' },
+                { id: 'Kelas VIII', label: 'VIII' },
+                { id: 'Kelas IX', label: 'IX' },
+              ].map((g) => (
                 <button
-                  key={t.id}
+                  key={g.id}
                   type="button"
-                  onClick={() => setStatusFilter(t.id as typeof statusFilter)}
-                  className={`rounded-md px-2.5 sm:px-3 min-h-[38px] sm:min-h-[34px] text-xs font-semibold whitespace-nowrap cursor-pointer ${
-                    statusFilter === t.id
+                  onClick={() => setGradeFilter(g.id)}
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                    gradeFilter === g.id
                       ? 'bg-white text-[#0F294D] shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  {t.label}
+                  {g.label}
                 </button>
               ))}
             </div>

@@ -7,6 +7,8 @@ Seluruh catatan pembaruan fitur, optimasi, dan perbaikan bug pada **Niskala CBT 
 ## [2026-12-23] — Optimasi VPS, Self-Update GitHub, Export Gambar Word & Info Perangkat
 
 ### Fitur Baru
+- **Efisiensi Tampilan Pemantauan Live**:
+  - Menyederhanakan toolbar **3. Pemantauan Live** (`AdminCloudMonitor.tsx`): menghapus bar KPI duplikat menjadi 1 strip KPI interaktif (klik langsung memfilter status), mengelompokkan pengaturan Kamera/Token/Auto-Unlock/Tambah Waktu Ruang ke panel **Pengaturan** yang ringkas, serta menampilkan bar buka-kunci massal secara kontekstual hanya saat ada peserta terkunci.
 - **Update Mandiri via GitHub (Khusus VPS)**:
   - Menambahkan tombol **Cek Pembaruan** & **Update dari GitHub** pada menu **Backup, Audit & Reset DB** (`GET /api/admin/system/update-status` & `POST /api/admin/system/update-apply`).
   - Mendukung `-c safe.directory`, inisialisasi otomatis `.git` pada instalasi dari arsip ZIP, `npm install`, `npm run build`, dan restart otomatis server tanpa menimpa `.env` maupun database SQLite.
