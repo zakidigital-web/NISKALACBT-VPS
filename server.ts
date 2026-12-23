@@ -7084,12 +7084,25 @@ app.post('/api/admin/system/update-apply', requireAuth(['admin']), (req: AuthReq
       ...process.env,
       PATH: `${nodeBinDir}${path.delimiter}${process.env.PATH || ''}`,
     };
-    execFileSync(npmBin, ['install', '--no-audit', '--no-fund'], {
-      cwd,
-      encoding: 'utf8',
-      timeout: 120000,
-      env: cmdEnv,
-    });
+    const pkgChanged =
+      !fs.existsSync(path.resolve(cwd, 'node_modules')) ||
+      previousCommit === 'zip-release' ||
+      (() => {
+        try {
+          const diff = runGitCmd(['diff', '--name-only', previousCommit, newCommit]);
+          return /(^|\n)package\.json(\n|$)/.test(diff);
+        } catch {
+          return true;
+        }
+      })();
+    if (pkgChanged) {
+      execFileSync(npmBin, ['install', '--legacy-peer-deps', '--no-audit', '--no-fund'], {
+        cwd,
+        encoding: 'utf8',
+        timeout: 120000,
+        env: cmdEnv,
+      });
+    }
     const buildOutput = execFileSync(npmBin, ['run', 'build'], {
       cwd,
       encoding: 'utf8',
