@@ -220,7 +220,52 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
     setStarting(true);
     setStartError(null);
     try {
-      const deviceInfo = `${navigator.userAgent.includes('Mobile') ? 'Mobile' : 'Desktop'} / ${navigator.platform || 'Web'}`;
+      const ua = navigator.userAgent || '';
+      const os = /iPhone/i.test(ua)
+        ? 'iPhone (iOS)'
+        : /iPad/i.test(ua)
+          ? 'iPad (iPadOS)'
+          : /Android/i.test(ua)
+            ? 'Android'
+            : /Windows/i.test(ua)
+              ? 'Windows'
+              : /Mac OS X|Macintosh/i.test(ua)
+                ? 'macOS'
+                : /CrOS/i.test(ua)
+                  ? 'Chromebook'
+                  : /Linux/i.test(ua)
+                    ? 'Linux'
+                    : navigator.platform || 'Perangkat Web';
+
+      const navWithBrave = navigator as Navigator & {
+        brave?: { isBrave?: () => Promise<boolean> };
+      };
+      const isBrave = navWithBrave.brave?.isBrave
+        ? await navWithBrave.brave.isBrave().catch(() => false)
+        : false;
+
+      const browserMatch = (re: RegExp) => {
+        const m = ua.match(re);
+        return m?.[1] ? ` ${m[1].split('.')[0]}` : '';
+      };
+
+      let browser = 'Browser Web';
+      if (isBrave) browser = `Brave${browserMatch(/Chrome\/([\d.]+)/)}`;
+      else if (/EdgA?|EdgiOS/i.test(ua)) browser = `Edge${browserMatch(/Edg(?:A|iOS)?\/([\d.]+)/)}`;
+      else if (/OPR|Opera/i.test(ua)) browser = `Opera${browserMatch(/(?:OPR|Opera)\/([\d.]+)/)}`;
+      else if (/SamsungBrowser/i.test(ua))
+        browser = `Samsung Internet${browserMatch(/SamsungBrowser\/([\d.]+)/)}`;
+      else if (/MiuiBrowser/i.test(ua))
+        browser = `MiuiBrowser${browserMatch(/MiuiBrowser\/([\d.]+)/)}`;
+      else if (/Firefox|FxiOS/i.test(ua))
+        browser = `Firefox${browserMatch(/(?:Firefox|FxiOS)\/([\d.]+)/)}`;
+      else if (/CriOS/i.test(ua)) browser = `Chrome${browserMatch(/CriOS\/([\d.]+)/)}`;
+      else if (/Chrome\//i.test(ua) && !/Edg/i.test(ua))
+        browser = `Chrome${browserMatch(/Chrome\/([\d.]+)/)}`;
+      else if (/Safari\//i.test(ua) && !/Chrome/i.test(ua))
+        browser = `Safari${browserMatch(/Version\/([\d.]+)/)}`;
+
+      const deviceInfo = `${os} · ${browser}`;
       const tokenRequired = selectedExam.requireToken !== false;
       const res = await apiFetch<{
         session: {

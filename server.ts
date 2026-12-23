@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import { WebSocketServer, WebSocket } from 'ws';
 import {
   decryptE2EEEnvelope,
@@ -66,7 +67,30 @@ import type {
 initializeDatabase();
 
 const app = express();
+app.disable('x-powered-by');
 app.use(express.json({ limit: '25mb' }));
+
+// Lightweight built-in gzip compression for API JSON & text assets on VPS
+app.use((req, res, next) => {
+  const acceptEncoding = String(req.headers['accept-encoding'] || '');
+  if (!acceptEncoding.includes('gzip') || req.path === '/ws') {
+    next();
+    return;
+  }
+  const origJson = res.json.bind(res);
+  res.json = ((body: unknown) => {
+    const jsonStr = JSON.stringify(body);
+    if (jsonStr.length < 1024) {
+      return origJson(body);
+    }
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Vary', 'Accept-Encoding');
+    const compressed = zlib.gzipSync(jsonStr, { level: 6 });
+    return res.send(compressed);
+  }) as typeof res.json;
+  next();
+});
 
 // Security headers suitable for preview iframe & standalone operation
 app.use((_req, res, next) => {
@@ -7855,8 +7879,25 @@ async function startServer() {
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
     if (fs.existsSync(distDir)) {
-      app.use(express.static(distDir));
+      app.use(
+        '/assets',
+        express.static(path.join(distDir, 'assets'), {
+          maxAge: '30d',
+          immutable: true,
+        })
+      );
+      app.use(
+        express.static(distDir, {
+          maxAge: '1h',
+          setHeaders: (res, filePath) => {
+            if (filePath.endsWith('index.html') || filePath.endsWith('sw.js')) {
+              res.setHeader('Cache-Control', 'no-cache');
+            }
+          },
+        })
+      );
       app.get('*', (_req, res) => {
+        res.setHeader('Cache-Control', 'no-cache');
         res.sendFile(path.join(distDir, 'index.html'));
       });
     }
@@ -7889,6 +7930,8 @@ async function startServer() {
     )
     .map((iface) => iface.address);
 
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
   server.listen(port, '0.0.0.0', () => {
     console.log(`Niskala CBT SMP server listening on:`);
     console.log(`  - Local:   http://localhost:${port}`);

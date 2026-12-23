@@ -6,6 +6,7 @@ import {
   CheckSquare,
   Clock,
   KeyRound,
+  Laptop,
   LockOpen,
   MessageSquareWarning,
   RefreshCw,
@@ -1122,6 +1123,10 @@ export const AdminCloudMonitor: React.FC<AdminCloudMonitorProps> = ({
                             {ses.studentClass} · {ses.studentRoom} · Pelanggaran {ses.violationsCount}/
                             {ses.maxViolations}
                           </p>
+                          <p className="text-[10px] text-slate-400 truncate inline-flex items-center gap-1 max-w-full">
+                            <Laptop className="h-3 w-3 shrink-0" />
+                            <span className="truncate">{ses.deviceInfo || 'Perangkat Web'}</span>
+                          </p>
                         </div>
                         <div className="flex items-center gap-1.5 pt-1 border-t border-slate-100">
                           {isLocked && (
@@ -1202,6 +1207,10 @@ export const AdminCloudMonitor: React.FC<AdminCloudMonitorProps> = ({
                             <p className="mt-0.5 text-[11px] font-medium text-[#1D4ED8] truncate">
                               {ses.examGradeLevel ? `${ses.examGradeLevel} · ` : ''}
                               {ses.examSubject}
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-slate-500 inline-flex items-center gap-1 truncate max-w-full">
+                              <Laptop className="h-3 w-3 text-slate-400 shrink-0" />
+                              <span className="truncate">{ses.deviceInfo || 'Perangkat Web'}</span>
                             </p>
                           </div>
                         </div>

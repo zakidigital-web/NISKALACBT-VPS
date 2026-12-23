@@ -949,10 +949,55 @@ function base64ToUint8Array(b64: string): Uint8Array {
   return bytes;
 }
 
+async function svgUrlToPngBytes(
+  svgSrc: string
+): Promise<{ bytes: Uint8Array; ext: string } | null> {
+  return new Promise((resolve) => {
+    try {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        try {
+          const width = Math.max(480, Math.min(1200, (img.naturalWidth || 480) * 2));
+          const height = Math.max(260, Math.min(900, (img.naturalHeight || 260) * 2));
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(null);
+            return;
+          }
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+          const pngDataUrl = canvas.toDataURL('image/png');
+          const b64 = pngDataUrl.split(',')[1] || '';
+          if (!b64) {
+            resolve(null);
+            return;
+          }
+          resolve({ bytes: base64ToUint8Array(b64), ext: 'png' });
+        } catch {
+          resolve(null);
+        }
+      };
+      img.onerror = () => resolve(null);
+      img.src = svgSrc;
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
 async function resolveImageToBytes(
   imageUrl: string
 ): Promise<{ bytes: Uint8Array; ext: string } | null> {
   try {
+    if (/^data:image\/svg\+xml/i.test(imageUrl)) {
+      return await svgUrlToPngBytes(imageUrl);
+    }
+
     const dataMatch = imageUrl.match(/^data:(image\/(?:png|jpeg|jpg|gif|webp));base64,(.+)$/i);
     if (dataMatch) {
       return {
@@ -965,7 +1010,12 @@ async function resolveImageToBytes(
       const resp = await fetch(imageUrl);
       if (!resp.ok) return null;
       const mime = resp.headers.get('content-type') || 'image/png';
-      if (!mime.startsWith('image/') || mime.includes('svg')) return null;
+      if (!mime.startsWith('image/')) return null;
+      if (mime.includes('svg')) {
+        const svgText = await resp.text();
+        const svgDataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText)}`;
+        return await svgUrlToPngBytes(svgDataUrl);
+      }
       const arr = new Uint8Array(await resp.arrayBuffer());
       return { bytes: arr, ext: extensionFromMime(mime) };
     }
