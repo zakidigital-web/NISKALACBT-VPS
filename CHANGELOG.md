@@ -21,6 +21,7 @@ Seluruh catatan pembaruan fitur, optimasi, dan perbaikan bug pada **Niskala CBT 
   - Menambahkan panduan langkah demi langkah di `doc/UPLOAD_VPS_SSH.md`.
 
 ### Optimasi Kinerja VPS
+- **Code-Splitting Aman (`React.lazy` + `lazyWithRetry` + `ChunkErrorBoundary`)**: Memisahkan seluruh modul Admin & Guru ke chunk terpisah sehingga bundle awal siswa turun ~960 KB (dari ~2,76 MB menjadi ~1,80 MB), sementara jalur login & ruang ujian siswa tetap instan dan seluruh chunk otomatis di-*precache* oleh PWA Workbox (`91` entri) dengan *auto-reload guard* bila ada pembaruan versi server.
 - Menambahkan kompresi **gzip** bawaan (`node:zlib`) untuk respons JSON API ≥ 1 KB di `server.ts`.
 - Menambahkan header cache *immutable* 30 hari untuk aset statis `/assets/` serta `no-cache` untuk `index.html` & `sw.js`, dan `keepAliveTimeout` 65 detik untuk koneksi Nginx yang lebih ringan.
 

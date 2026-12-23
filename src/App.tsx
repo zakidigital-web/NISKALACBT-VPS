@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import {
   Archive,
   BarChart3,
@@ -30,20 +30,61 @@ import { LoginPortal } from './components/LoginPortal';
 import { NetworkControlBar, PWAInstallButton } from './components/PWAInstallButton';
 import { StudentPortal } from './components/StudentPortal';
 import { StudentExamRoom } from './components/StudentExamRoom';
-import { TeacherQuestionBank } from './components/TeacherQuestionBank';
-import { TeacherAnalyticsAndGrading } from './components/TeacherAnalyticsAndGrading';
-import { TeacherProfileDashboard } from './components/TeacherProfileDashboard';
-import { AdminAcademicSetup } from './components/AdminAcademicSetup';
-import { AdminArchiveCenter } from './components/AdminArchiveCenter';
-import { AdminOverviewDashboard } from './components/AdminOverviewDashboard';
-import { AdminBrandingSettings } from './components/AdminBrandingSettings';
-import { AdminCloudMonitor } from './components/AdminCloudMonitor';
-import { AdminCrossGradeOrchestrator } from './components/AdminCrossGradeOrchestrator';
-import { AdminDocumentsCenter } from './components/AdminDocumentsCenter';
-import { AdminAiIntegration } from './components/AdminAiIntegration';
-import { AdminBackupAuditCenter } from './components/AdminBackupAuditCenter';
-import { AdminSimulationCenter } from './components/AdminSimulationCenter';
 import { CbtStepByStepGuide } from './components/CbtStepByStepGuide';
+import { ChunkErrorBoundary, lazyWithRetry } from './lib/lazyWithRetry';
+
+const TeacherQuestionBank = lazyWithRetry(
+  () => import('./components/TeacherQuestionBank'),
+  'TeacherQuestionBank'
+);
+const TeacherAnalyticsAndGrading = lazyWithRetry(
+  () => import('./components/TeacherAnalyticsAndGrading'),
+  'TeacherAnalyticsAndGrading'
+);
+const TeacherProfileDashboard = lazyWithRetry(
+  () => import('./components/TeacherProfileDashboard'),
+  'TeacherProfileDashboard'
+);
+const AdminAcademicSetup = lazyWithRetry(
+  () => import('./components/AdminAcademicSetup'),
+  'AdminAcademicSetup'
+);
+const AdminArchiveCenter = lazyWithRetry(
+  () => import('./components/AdminArchiveCenter'),
+  'AdminArchiveCenter'
+);
+const AdminOverviewDashboard = lazyWithRetry(
+  () => import('./components/AdminOverviewDashboard'),
+  'AdminOverviewDashboard'
+);
+const AdminBrandingSettings = lazyWithRetry(
+  () => import('./components/AdminBrandingSettings'),
+  'AdminBrandingSettings'
+);
+const AdminCloudMonitor = lazyWithRetry(
+  () => import('./components/AdminCloudMonitor'),
+  'AdminCloudMonitor'
+);
+const AdminCrossGradeOrchestrator = lazyWithRetry(
+  () => import('./components/AdminCrossGradeOrchestrator'),
+  'AdminCrossGradeOrchestrator'
+);
+const AdminDocumentsCenter = lazyWithRetry(
+  () => import('./components/AdminDocumentsCenter'),
+  'AdminDocumentsCenter'
+);
+const AdminAiIntegration = lazyWithRetry(
+  () => import('./components/AdminAiIntegration'),
+  'AdminAiIntegration'
+);
+const AdminBackupAuditCenter = lazyWithRetry(
+  () => import('./components/AdminBackupAuditCenter'),
+  'AdminBackupAuditCenter'
+);
+const AdminSimulationCenter = lazyWithRetry(
+  () => import('./components/AdminSimulationCenter'),
+  'AdminSimulationCenter'
+);
 import type {
   Exam,
   ExamSession,
@@ -840,6 +881,14 @@ export default function App() {
         </header>
 
         <main className="mx-auto w-full min-w-0 max-w-[1320px] flex-1 p-3.5 sm:p-6 lg:p-8">
+          <ChunkErrorBoundary>
+            <Suspense
+              fallback={
+                <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white p-12 text-xs font-medium text-slate-500">
+                  Memuat modul halaman...
+                </div>
+              }
+            >
           {activeNav === 'overview' && user.role === 'admin' && (
             <AdminOverviewDashboard
               user={user}
@@ -1017,6 +1066,8 @@ export default function App() {
               }}
             />
           )}
+            </Suspense>
+          </ChunkErrorBoundary>
         </main>
       </div>
     </div>
