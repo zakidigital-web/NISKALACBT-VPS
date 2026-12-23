@@ -37,14 +37,6 @@ interface AdminCloudMonitorProps {
   latestWsLog?: ProctoringLog | null;
 }
 
-const AUTO_UNLOCK_OPTIONS: Array<{ value: number; label: string; shortLabel: string }> = [
-  { value: 0, label: 'Manual', shortLabel: 'Manual' },
-  { value: 3, label: '3 Mnt', shortLabel: '3m' },
-  { value: 5, label: '5 Mnt', shortLabel: '5m' },
-  { value: 10, label: '10 Mnt', shortLabel: '10m' },
-  { value: 15, label: '15 Mnt', shortLabel: '15m' },
-];
-
 const EVENT_TYPE_BADGES: Record<string, { label: string; cls: string }> = {
   tab_switch: { label: 'Keluar Tab', cls: 'bg-amber-100 text-amber-800' },
   window_blur: { label: 'Pindah App', cls: 'bg-amber-100 text-amber-800' },

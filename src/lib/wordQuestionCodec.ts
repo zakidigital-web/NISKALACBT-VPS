@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import type { Exam, Question, QuestionType } from '../types/cbt';
+import type { Question, QuestionType } from '../types/cbt';
 
 const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const M_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/math';

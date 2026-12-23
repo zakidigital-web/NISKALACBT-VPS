@@ -7663,7 +7663,7 @@ app.delete('/api/admin/minutes-archive/:id', requireAuth(['admin']), (req, res) 
   res.json({ deleted: true });
 });
 
-app.get('/api/admin/overview', requireAuth(['admin']), (req, res) => {
+app.get('/api/admin/overview', requireAuth(['admin']), (_req, res) => {
   const countScalar = (sql: string): number => {
     const row = db.prepare(sql).get() as { total?: number } | undefined;
     return Number(row?.total || 0);

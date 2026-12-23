@@ -1290,27 +1290,6 @@ export const AdminAcademicSetup: React.FC<AdminAcademicSetupProps> = ({
     setExScheduledAt(`${datePart}T${preset.time}`);
   };
 
-  const openCreateExam = () => {
-    setEditingExam(null);
-    setExTitle('');
-    setExSubject('Matematika');
-    setExGrade('Kelas IX');
-    setExTargetClasses('');
-    const todayDate = toLocalDateTimeInput().split('T')[0];
-    setExScheduledAt(`${todayDate}T07:30`);
-    setExSessionSlot('Sesi 1');
-    setExRoom('Lab Komputer 01 & 02');
-    setExDuration(60);
-    setExKkm(75);
-    setExMaxViolations(3);
-    setExStatus('active');
-    setExShuffle(false);
-    setExProctoring(true);
-    setExAiProctoring(true);
-    setExRequireToken(true);
-    setExamModalOpen(true);
-  };
-
   const openEditExam = (ex: Exam) => {
     setEditingExam(ex);
     setExTitle(ex.title);
