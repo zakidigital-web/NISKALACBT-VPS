@@ -1,0 +1,54 @@
+# Changelog Pembaruan Niskala CBT
+
+Seluruh catatan pembaruan fitur, optimasi, dan perbaikan bug pada **Niskala CBT (Versi VPS & Vercel)** dicatat secara berurutan di dokumen ini.
+
+---
+
+## [2026-12-23] — Optimasi VPS, Self-Update GitHub, Export Gambar Word & Info Perangkat
+
+### Fitur Baru
+- **Update Mandiri via GitHub (Khusus VPS)**:
+  - Menambahkan tombol **Cek Pembaruan** & **Update dari GitHub** pada menu **Backup, Audit & Reset DB** (`GET /api/admin/system/update-status` & `POST /api/admin/system/update-apply`).
+  - Mendukung `-c safe.directory`, inisialisasi otomatis `.git` pada instalasi dari arsip ZIP, `npm install`, `npm run build`, dan restart otomatis server tanpa menimpa `.env` maupun database SQLite.
+- **Deteksi Perangkat & Browser Peserta**:
+  - Mendeteksi OS/perangkat (`Android`, `iPhone (iOS)`, `iPad (iPadOS)`, `Windows`, `macOS`, `Chromebook`, `Linux`) serta browser (`Chrome`, `Brave`, `Edge`, `Safari`, `Firefox`, `Opera`, `Samsung Internet`, `MiuiBrowser`) saat peserta memulai ujian.
+  - Menampilkan keterangan perangkat & browser peserta secara langsung pada kartu peserta di **3. Pemantauan Live**.
+- **Export Soal ke Word (`.docx`) Beserta Gambar Lengkap**:
+  - Memperbaiki ekspor Word di `wordQuestionCodec.ts` agar gambar berformat **SVG** (termasuk ilustrasi hasil AI Generator) dikonversi otomatis ke PNG via `<canvas>` dan ikut tersemat bersama gambar PNG/JPEG/WebP ke dalam dokumen `.docx`.
+- **Dokumentasi Upload & Update VPS via SSH**:
+  - Menambahkan panduan langkah demi langkah di `doc/UPLOAD_VPS_SSH.md`.
+
+### Optimasi Kinerja VPS
+- Menambahkan kompresi **gzip** bawaan (`node:zlib`) untuk respons JSON API ≥ 1 KB di `server.ts`.
+- Menambahkan header cache *immutable* 30 hari untuk aset statis `/assets/` serta `no-cache` untuk `index.html` & `sw.js`, dan `keepAliveTimeout` 65 detik untuk koneksi Nginx yang lebih ringan.
+
+---
+
+## [2026-12-21] — AI Generator Non-SVG, Batas 10 Soal, Hide Footer & Perbaikan Tampilan Mobile
+
+### Fitur Baru & Peningkatan AI
+- **Batas Maksimal 10 Soal & Auto-Batching AI**:
+  - Membatasi generate soal AI maksimal **10 soal** per proses dengan pemecahan otomatis (*auto-batching* per 5 soal), `max_tokens: 8192`, dan ekstraktor JSON aman (`extractJsonArraySafe`) untuk mencegah error terpotong pada VPS.
+- **Format Gambar AI Non-SVG (PNG) & Pilihan Model Gambar**:
+  - Menambahkan pilihan format **Non-SVG (PNG AI)** dan **SVG Edukatif** (dengan fallback otomatis ke SVG bila provider hanya mendukung teks), serta pilihan model gambar (**Otomatis**, **2D Datar**, **3D Isometrik**, **Karikatur**, **Infografis**, **Sketsa**).
+- **Toggle White-Label Footer (`created by zakidigital.web.id`)**:
+  - Menambahkan sakelar di **Identitas & White Label** untuk menampilkan atau menyembunyikan teks `created by zakidigital.web.id` pada footer halaman login.
+- **Label Switch Fitur Uji Coba**:
+  - Memperjelas sakelar **Fitur Uji Coba** pada bar atas Admin untuk mengaktifkan/menonaktifkan tombol uji coba & akun demo di halaman depan.
+
+### Perbaikan Bug
+- **Tampilan Keterangan Gambar Halaman Login di Mobile**: Memperbaiki layout kartu showcase kanan di `LoginPortal.tsx` agar teks headline & subheadline tidak terpotong pada layar ponsel.
+
+---
+
+## [2026-12-14] — Hak Akses Guru 2 Mapel, Dashboard Profil & Isolasi Kepemilikan Soal
+
+### Fitur Baru
+- **Dashboard & Profil Guru**:
+  - Menambahkan halaman awal khusus guru (`TeacherProfileDashboard`) berisi ringkasan profil, mapel yang diampu, statistik ujian, pintasan cepat, serta form ubah identitas (`PATCH /api/auth/profile`) dan ubah kata sandi (`POST /api/auth/change-password`).
+- **Maksimal 2 Mata Pelajaran per Guru**:
+  - Mendukung penetapan hingga **2 mata pelajaran** untuk setiap akun guru beserta isolasi akses bank soal, jadwal ujian, dan analitik sesuai mapel yang diampu.
+
+### Keamanan & Hak Akses
+- **Cetak Kartu QR & Berita Acara Khusus Admin**: Membatasi menu dan endpoint `/api/admin/minutes-archive` hanya untuk `admin`.
+- **Isolasi Edit, Arsip, Pulihkan & Hapus Soal**: Membatasi aksi edit, tambah, arsip, pulihkan (*restore*), dan hapus bank soal/butir soal/ujian hanya untuk pembuatnya masing-masing atau `admin`.

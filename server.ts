@@ -6984,8 +6984,19 @@ function hasValidGitHead(): boolean {
   }
 }
 
+function readChangelogSnippet(): string {
+  try {
+    const p = path.resolve(process.cwd(), 'CHANGELOG.md');
+    if (!fs.existsSync(p)) return '';
+    return fs.readFileSync(p, 'utf8').split('\n').slice(0, 45).join('\n').trim();
+  } catch {
+    return '';
+  }
+}
+
 app.get('/api/admin/system/update-status', requireAuth(['admin']), (_req, res) => {
   try {
+    const changelog = readChangelogSnippet();
     const hasGit = fs.existsSync(path.resolve(process.cwd(), '.git')) && hasValidGitHead();
     if (!hasGit) {
       res.json({
@@ -6996,6 +7007,7 @@ app.get('/api/admin/system/update-status', requireAuth(['admin']), (_req, res) =
         remoteUrl: GITHUB_VPS_REPO_URL,
         behindCount: 0,
         pendingCommits: [],
+        changelog,
         checkedAt: new Date().toISOString(),
         note: 'Folder belum terhubung penuh ke .git. Klik "Update dari GitHub" untuk menghubungkan ke repo resmi dan menarik pembaruan terbaru.',
       });
@@ -7025,6 +7037,7 @@ app.get('/api/admin/system/update-status', requireAuth(['admin']), (_req, res) =
       remoteUrl,
       behindCount,
       pendingCommits,
+      changelog,
       checkedAt: new Date().toISOString(),
     });
   } catch (err) {

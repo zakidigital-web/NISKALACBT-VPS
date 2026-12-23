@@ -113,6 +113,7 @@ export const AdminBackupAuditCenter: React.FC<AdminBackupAuditCenterProps> = ({
     remoteUrl?: string;
     behindCount?: number;
     pendingCommits?: string[];
+    changelog?: string;
     checkedAt?: string;
     note?: string;
     reason?: string;
@@ -769,6 +770,16 @@ export const AdminBackupAuditCenter: React.FC<AdminBackupAuditCenterProps> = ({
                           <li key={c}>{c}</li>
                         ))}
                       </ul>
+                    )}
+                    {updateStatus.changelog && (
+                      <details className="pt-2 border-t border-slate-200/80">
+                        <summary className="cursor-pointer font-semibold text-[#0F294D] hover:text-[#1D4ED8]">
+                          Lihat Ringkasan Changelog Pembaruan
+                        </summary>
+                        <pre className="mt-2 max-h-56 overflow-y-auto whitespace-pre-wrap rounded-lg border border-slate-200 bg-white p-3 font-sans text-[11px] leading-relaxed text-slate-700">
+                          {updateStatus.changelog}
+                        </pre>
+                      </details>
                     )}
                   </>
                 )}
