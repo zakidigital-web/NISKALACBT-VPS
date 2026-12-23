@@ -6963,16 +6963,30 @@ app.post('/api/admin/backup/reset', requireAuth(['admin']), (req: AuthRequest, r
 const GITHUB_VPS_REPO_URL = 'https://github.com/zakidigital-web/NISKALACBT-VPS.git';
 
 function runGitCmd(args: string[], timeoutMs = 25000): string {
-  return execFileSync('git', args, {
-    cwd: process.cwd(),
+  const cwd = process.cwd();
+  return execFileSync('git', ['-c', `safe.directory=${cwd}`, ...args], {
+    cwd,
     encoding: 'utf8',
     timeout: timeoutMs,
+    env: {
+      ...process.env,
+      GIT_TERMINAL_PROMPT: '0',
+    },
   }).trim();
+}
+
+function hasValidGitHead(): boolean {
+  try {
+    runGitCmd(['rev-parse', '--verify', 'HEAD']);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 app.get('/api/admin/system/update-status', requireAuth(['admin']), (_req, res) => {
   try {
-    const hasGit = fs.existsSync(path.resolve(process.cwd(), '.git'));
+    const hasGit = fs.existsSync(path.resolve(process.cwd(), '.git')) && hasValidGitHead();
     if (!hasGit) {
       res.json({
         supported: true,
@@ -6983,7 +6997,7 @@ app.get('/api/admin/system/update-status', requireAuth(['admin']), (_req, res) =
         behindCount: 0,
         pendingCommits: [],
         checkedAt: new Date().toISOString(),
-        note: 'Folder belum terhubung ke .git. Klik "Update dari GitHub" untuk menghubungkan ke repo resmi dan menarik pembaruan terbaru.',
+        note: 'Folder belum terhubung penuh ke .git. Klik "Update dari GitHub" untuk menghubungkan ke repo resmi dan menarik pembaruan terbaru.',
       });
       return;
     }
@@ -7023,31 +7037,51 @@ app.get('/api/admin/system/update-status', requireAuth(['admin']), (_req, res) =
 app.post('/api/admin/system/update-apply', requireAuth(['admin']), (req: AuthRequest, res) => {
   try {
     const cwd = process.cwd();
-    const hasGit = fs.existsSync(path.resolve(cwd, '.git'));
-    let previousCommit = 'zip-release';
+    const dotGitExists = fs.existsSync(path.resolve(cwd, '.git'));
+    const previousCommit = dotGitExists && hasValidGitHead()
+      ? runGitCmd(['rev-parse', '--short', 'HEAD'])
+      : 'zip-release';
 
-    if (!hasGit) {
+    if (!dotGitExists) {
       runGitCmd(['init', '-b', 'main']);
-      runGitCmd(['remote', 'add', 'origin', GITHUB_VPS_REPO_URL]);
-      runGitCmd(['fetch', 'origin', 'main'], 30000);
-      runGitCmd(['reset', '--hard', 'origin/main']);
-    } else {
-      previousCommit = runGitCmd(['rev-parse', '--short', 'HEAD']);
-      runGitCmd(['fetch', 'origin', 'main'], 30000);
-      runGitCmd(['pull', '--ff-only', 'origin', 'main'], 30000);
     }
 
+    try {
+      const existingRemote = runGitCmd(['remote', 'get-url', 'origin']);
+      if (existingRemote !== GITHUB_VPS_REPO_URL) {
+        runGitCmd(['remote', 'set-url', 'origin', GITHUB_VPS_REPO_URL]);
+      }
+    } catch {
+      runGitCmd(['remote', 'add', 'origin', GITHUB_VPS_REPO_URL]);
+    }
+
+    runGitCmd(['fetch', 'origin', 'main'], 30000);
+    runGitCmd(['checkout', '-B', 'main']);
+    runGitCmd(['reset', '--hard', 'origin/main']);
+
     const newCommit = runGitCmd(['rev-parse', '--short', 'HEAD']);
-    const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+    const nodeBinDir = path.dirname(process.execPath);
+    const candidateNpm = path.join(nodeBinDir, process.platform === 'win32' ? 'npm.cmd' : 'npm');
+    const npmBin = fs.existsSync(candidateNpm)
+      ? candidateNpm
+      : process.platform === 'win32'
+        ? 'npm.cmd'
+        : 'npm';
+    const cmdEnv = {
+      ...process.env,
+      PATH: `${nodeBinDir}${path.delimiter}${process.env.PATH || ''}`,
+    };
     execFileSync(npmBin, ['install', '--no-audit', '--no-fund'], {
       cwd,
       encoding: 'utf8',
       timeout: 120000,
+      env: cmdEnv,
     });
     const buildOutput = execFileSync(npmBin, ['run', 'build'], {
       cwd,
       encoding: 'utf8',
       timeout: 120000,
+      env: cmdEnv,
     });
 
     recordAuditLog({
