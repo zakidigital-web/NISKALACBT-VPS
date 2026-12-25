@@ -108,6 +108,7 @@ export const AdminBackupAuditCenter: React.FC<AdminBackupAuditCenterProps> = ({
   const [updateStatus, setUpdateStatus] = useState<{
     supported: boolean;
     gitInitialized?: boolean;
+    appVersion?: string;
     currentCommit?: string;
     branch?: string;
     remoteUrl?: string;
@@ -789,6 +790,12 @@ export const AdminBackupAuditCenter: React.FC<AdminBackupAuditCenterProps> = ({
                 ) : (
                   <>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-700">
+                      <span>
+                        Versi:{' '}
+                        <strong className="font-mono text-[#0F294D]">
+                          v{updateStatus.appVersion || '1.0.0'}
+                        </strong>
+                      </span>
                       <span>
                         Commit Saat Ini:{' '}
                         <strong className="font-mono text-[#0F294D]">

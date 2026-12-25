@@ -4,10 +4,10 @@ Seluruh catatan pembaruan fitur, optimasi, dan perbaikan bug pada **Niskala CBT 
 
 ---
 
-## [2026-12-26] — Rollback Update VPS, Akun Tryout SD & Leaderboard Tryout (Opsional)
+## [v1.0.0] - [2026-12-26] — Rilis Awal Resmi (Baseline v1.0)
 
-### Fitur Baru
-- **Rollback Versi Update GitHub (Khusus VPS)**:
+Menetapkan rilis stabil perdana **Niskala CBT v1.0.0** sebagai versi dasar resmi untuk pengembangan dan pembaruan selanjutnya, mencakup:
+- **Rollback Update GitHub (Khusus VPS)**:
   - Menyimpan commit sebelumnya (`last_update_previous_commit`) saat menjalankan **Update dari GitHub**, serta menampilkan daftar 10 commit terakhir di **Backup, Audit & Reset DB** (`AdminBackupAuditCenter.tsx`).
   - Menambahkan tombol **Rollback Versi** (`POST /api/admin/system/update-rollback`) untuk mengembalikan kode aplikasi ke commit/versi sebelumnya, membangun ulang (`npm run build`), dan merestart layanan VPS secara aman.
 - **Dukungan Akun & Jadwal Tryout SD**:

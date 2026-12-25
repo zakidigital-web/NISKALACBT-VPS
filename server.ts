@@ -7392,9 +7392,19 @@ app.get('/api/admin/system/update-status', requireAuth(['admin']), (_req, res) =
       .prepare("SELECT value FROM system_config WHERE key = 'last_update_previous_commit'")
       .get() as { value?: string } | undefined;
 
+    let appVersion = '1.0.0';
+    try {
+      const pkgRaw = fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8');
+      const pkgJson = JSON.parse(pkgRaw) as { version?: string };
+      if (pkgJson.version) appVersion = pkgJson.version;
+    } catch {
+      // ignore package.json read failure
+    }
+
     res.json({
       supported: true,
       gitInitialized: true,
+      appVersion,
       currentCommit,
       branch,
       remoteUrl,
