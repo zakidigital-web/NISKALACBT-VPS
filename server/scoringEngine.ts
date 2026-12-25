@@ -152,6 +152,7 @@ export function mapExamRow(row: Record<string, unknown>, questionCount?: number)
     showScoreToStudent:
       row.show_score_to_student === undefined ? true : Boolean(row.show_score_to_student),
     requireFullscreen: Boolean(row.require_fullscreen),
+    showLeaderboard: Boolean(row.show_leaderboard),
   };
 }
 

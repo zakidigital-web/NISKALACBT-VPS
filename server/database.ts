@@ -298,6 +298,9 @@ export function initializeDatabase(): void {
   if (!examCols.includes('require_token')) {
     db.exec('ALTER TABLE exams ADD COLUMN require_token INTEGER NOT NULL DEFAULT 1');
   }
+  if (!examCols.includes('show_leaderboard')) {
+    db.exec('ALTER TABLE exams ADD COLUMN show_leaderboard INTEGER NOT NULL DEFAULT 0');
+  }
   if (!examCols.includes('archived')) {
     db.exec('ALTER TABLE exams ADD COLUMN archived INTEGER NOT NULL DEFAULT 0');
   }

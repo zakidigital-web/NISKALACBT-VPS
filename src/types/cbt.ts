@@ -118,6 +118,19 @@ export interface Exam {
   showCorrectAnswers?: boolean;
   showScoreToStudent?: boolean;
   requireFullscreen?: boolean;
+  showLeaderboard?: boolean;
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  studentId: string;
+  studentName: string;
+  studentClass: string;
+  studentRoom: string;
+  finalScore: number;
+  passedKkm: boolean;
+  submittedAt: string;
+  isMe?: boolean;
 }
 
 export type AttemptType = 'reguler' | 'susulan' | 'remedial';

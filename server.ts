@@ -291,6 +291,16 @@ function createNotification(
 
 function normalizeSmpClassAndGrade(rawClass: string): { className: string; gradeLevel: string } {
   const cleaned = rawClass.trim().toUpperCase().replace(/^KELAS\s+/i, '');
+  if (
+    /^SD(\b|[\s\-_])/i.test(cleaned) ||
+    /^TRYOUT[\s\-_]*SD/i.test(cleaned) ||
+    /^(VI|6)([\s\-_]|$)/i.test(cleaned)
+  ) {
+    return {
+      className: cleaned.replace(/^TRYOUT[\s\-_]*SD$/i, 'SD-TRYOUT') || 'SD-TRYOUT',
+      gradeLevel: 'Tryout SD',
+    };
+  }
   const numericMatch = cleaned.match(/^(7|8|9)[\s\-_]*([A-Z0-9]+)?$/);
   if (numericMatch) {
     const roman = numericMatch[1] === '7' ? 'VII' : numericMatch[1] === '8' ? 'VIII' : 'IX';
@@ -3151,6 +3161,7 @@ app.post('/api/exams', requireAuth(['admin', 'teacher']), (req: AuthRequest, res
     allowStudentReview,
     showCorrectAnswers,
     requireFullscreen,
+    showLeaderboard,
     scheduledAt,
     status,
     batchId,
@@ -3214,6 +3225,7 @@ app.post('/api/exams', requireAuth(['admin', 'teacher']), (req: AuthRequest, res
   const reviewAllowed = allowStudentReview === true ? 1 : 0;
   const correctShown = reviewAllowed === 1 && showCorrectAnswers === true ? 1 : 0;
   const fullscreenRequired = requireFullscreen === true ? 1 : 0;
+  const leaderboardShown = showLeaderboard === true ? 1 : 0;
   const shuffleOpts = shuffleOptions === true ? 1 : 0;
 
   let clonedCount = 0;
@@ -3222,9 +3234,9 @@ app.post('/api/exams', requireAuth(['admin', 'teacher']), (req: AuthRequest, res
       INSERT INTO exams (
         id, title, subject, grade_level, duration_minutes, kkm, token, status, max_violations,
         shuffle_questions, shuffle_options, proctoring_enabled, ai_proctoring_enabled, require_token,
-        show_score_to_student, allow_student_review, show_correct_answers, require_fullscreen, archived,
+        show_score_to_student, allow_student_review, show_correct_answers, require_fullscreen, show_leaderboard, archived,
         scheduled_at, created_by, batch_id, session_slot, room_assignment, target_classes, source_bank_id
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       id,
       finalTitle,
@@ -3244,6 +3256,7 @@ app.post('/api/exams', requireAuth(['admin', 'teacher']), (req: AuthRequest, res
       reviewAllowed,
       correctShown,
       fullscreenRequired,
+      leaderboardShown,
       parsedDate,
       req.user!.id,
       String(batchId || ''),
@@ -3345,6 +3358,7 @@ app.post('/api/batches', requireAuth(['admin']), (req: AuthRequest, res) => {
     allowStudentReview,
     showCorrectAnswers,
     requireFullscreen,
+    showLeaderboard,
     shuffleQuestions,
     shuffleOptions,
     status,
@@ -3363,6 +3377,7 @@ app.post('/api/batches', requireAuth(['admin']), (req: AuthRequest, res) => {
     allowStudentReview?: boolean;
     showCorrectAnswers?: boolean;
     requireFullscreen?: boolean;
+    showLeaderboard?: boolean;
     shuffleQuestions?: boolean;
     shuffleOptions?: boolean;
     status?: 'active' | 'draft';
@@ -3407,6 +3422,7 @@ app.post('/api/batches', requireAuth(['admin']), (req: AuthRequest, res) => {
   const allowReview = allowStudentReview === true ? 1 : 0;
   const showCorrect = allowReview === 1 && showCorrectAnswers === true ? 1 : 0;
   const needFullscreen = requireFullscreen === true ? 1 : 0;
+  const showLeader = showLeaderboard === true ? 1 : 0;
   const needShuffleQ = shuffleQuestions === true ? 1 : 0;
   const needShuffleOpts = shuffleOptions === true ? 1 : 0;
 
@@ -3439,9 +3455,9 @@ app.post('/api/batches', requireAuth(['admin']), (req: AuthRequest, res) => {
       INSERT INTO exams (
         id, title, subject, grade_level, target_classes, duration_minutes, kkm, token, status, max_violations,
         shuffle_questions, shuffle_options, proctoring_enabled, ai_proctoring_enabled, require_token,
-        show_score_to_student, allow_student_review, show_correct_answers, require_fullscreen,
+        show_score_to_student, allow_student_review, show_correct_answers, require_fullscreen, show_leaderboard,
         scheduled_at, created_by, batch_id, session_slot, room_assignment, source_bank_id
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 3, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 3, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     const findBank = db.prepare('SELECT * FROM question_banks WHERE id = ?');
 
@@ -3474,6 +3490,7 @@ app.post('/api/batches', requireAuth(['admin']), (req: AuthRequest, res) => {
         allowReview,
         showCorrect,
         needFullscreen,
+        showLeader,
         scheduledAtIso,
         req.user!.id,
         batchId,
@@ -3621,6 +3638,7 @@ app.patch('/api/exams/:id', requireAuth(['admin', 'teacher']), (req: AuthRequest
     allowStudentReview,
     showCorrectAnswers,
     requireFullscreen,
+    showLeaderboard,
     archived,
     sourceBankId,
   } = req.body as Record<string, unknown>;
@@ -3684,6 +3702,12 @@ app.patch('/api/exams/:id', requireAuth(['admin', 'teacher']), (req: AuthRequest
         ? 1
         : 0
       : Number(existing.require_fullscreen || 0);
+  const nextShowLeaderboard =
+    showLeaderboard !== undefined
+      ? showLeaderboard
+        ? 1
+        : 0
+      : Number(existing.show_leaderboard || 0);
   const nextArchived =
     archived !== undefined ? (archived ? 1 : 0) : Number(existing.archived || 0);
   const nextArchivedAt =
@@ -3739,7 +3763,7 @@ app.patch('/api/exams/:id', requireAuth(['admin', 'teacher']), (req: AuthRequest
           title = ?, subject = ?, grade_level = ?, scheduled_at = ?, session_slot = ?,
           room_assignment = ?, target_classes = ?, shuffle_questions = ?, shuffle_options = ?, proctoring_enabled = ?,
           ai_proctoring_enabled = ?, require_token = ?, show_score_to_student = ?,
-          allow_student_review = ?, show_correct_answers = ?, require_fullscreen = ?, archived = ?, archived_at = ?, source_bank_id = ?
+          allow_student_review = ?, show_correct_answers = ?, require_fullscreen = ?, show_leaderboard = ?, archived = ?, archived_at = ?, source_bank_id = ?
       WHERE id = ?
     `).run(
       newToken,
@@ -3771,6 +3795,7 @@ app.patch('/api/exams/:id', requireAuth(['admin', 'teacher']), (req: AuthRequest
       nextAllowReview,
       nextShowCorrect,
       nextRequireFullscreen,
+      nextShowLeaderboard,
       nextArchived,
       nextArchivedAt,
       nextSourceBankId,
@@ -3804,6 +3829,55 @@ app.patch('/api/exams/:id', requireAuth(['admin', 'teacher']), (req: AuthRequest
   }
 
   res.json({ exam });
+});
+
+app.get('/api/exams/:examId/leaderboard', requireAuth(['admin', 'teacher', 'student']), (req: AuthRequest, res) => {
+  const examId = req.params.examId;
+  const examRow = db.prepare('SELECT * FROM exams WHERE id = ?').get(examId) as
+    | Record<string, unknown>
+    | undefined;
+  if (!examRow) {
+    res.status(404).json({ error: 'Ujian tidak ditemukan.' });
+    return;
+  }
+  const showLeaderboard = Boolean(examRow.show_leaderboard);
+  if (req.user!.role === 'student' && !showLeaderboard) {
+    res.status(403).json({ error: 'Leaderboard tidak diaktifkan untuk ujian ini.' });
+    return;
+  }
+
+  const rows = db
+    .prepare(`
+      SELECT s.student_id, s.final_score, s.passed_kkm, s.submitted_at,
+             u.name AS student_name, u.class_name AS student_class, u.room AS student_room
+      FROM submissions s
+      JOIN users u ON u.id = s.student_id
+      WHERE s.exam_id = ?
+      ORDER BY s.final_score DESC, s.submitted_at ASC
+      LIMIT 100
+    `)
+    .all(examId) as Array<Record<string, unknown>>;
+
+  const entries = rows.map((r, idx) => ({
+    rank: idx + 1,
+    studentId: String(r.student_id),
+    studentName: String(r.student_name || 'Peserta'),
+    studentClass: String(r.student_class || ''),
+    studentRoom: String(r.student_room || ''),
+    finalScore: Number(r.final_score || 0),
+    passedKkm: Boolean(r.passed_kkm),
+    submittedAt: String(r.submitted_at || ''),
+    isMe: String(r.student_id) === req.user!.id,
+  }));
+
+  res.json({
+    examId,
+    examTitle: String(examRow.title),
+    examSubject: String(examRow.subject),
+    gradeLevel: String(examRow.grade_level),
+    showLeaderboard,
+    entries,
+  });
 });
 
 app.patch('/api/exams/:id/archive', requireAuth(['admin', 'teacher']), (req: AuthRequest, res) => {
@@ -6577,6 +6651,55 @@ app.patch('/api/exams/:examId/review-policy', requireAuth(['admin', 'teacher']),
   res.json({ exam });
 });
 
+app.get('/api/exams/:examId/leaderboard', requireAuth(['admin', 'teacher', 'student']), (req: AuthRequest, res) => {
+  const examId = req.params.examId;
+  const examRow = db.prepare('SELECT * FROM exams WHERE id = ?').get(examId) as
+    | Record<string, unknown>
+    | undefined;
+  if (!examRow) {
+    res.status(404).json({ error: 'Ujian tidak ditemukan.' });
+    return;
+  }
+  const showLeaderboard = Boolean(examRow.show_leaderboard);
+  if (req.user!.role === 'student' && !showLeaderboard) {
+    res.status(403).json({ error: 'Leaderboard tidak diaktifkan untuk ujian ini.' });
+    return;
+  }
+
+  const rows = db
+    .prepare(`
+      SELECT s.student_id, s.final_score, s.passed_kkm, s.submitted_at,
+             u.name AS student_name, u.class_name AS student_class, u.room AS student_room
+      FROM submissions s
+      JOIN users u ON u.id = s.student_id
+      WHERE s.exam_id = ?
+      ORDER BY s.final_score DESC, s.submitted_at ASC
+      LIMIT 100
+    `)
+    .all(examId) as Array<Record<string, unknown>>;
+
+  const entries = rows.map((r, idx) => ({
+    rank: idx + 1,
+    studentId: String(r.student_id),
+    studentName: String(r.student_name || 'Peserta'),
+    studentClass: String(r.student_class || ''),
+    studentRoom: String(r.student_room || ''),
+    finalScore: Number(r.final_score || 0),
+    passedKkm: Boolean(r.passed_kkm),
+    submittedAt: String(r.submitted_at || ''),
+    isMe: String(r.student_id) === req.user!.id,
+  }));
+
+  res.json({
+    examId,
+    examTitle: String(examRow.title),
+    examSubject: String(examRow.subject),
+    gradeLevel: String(examRow.grade_level),
+    showLeaderboard,
+    entries,
+  });
+});
+
 app.get('/api/submissions/:id/review', requireAuth(), (req: AuthRequest, res) => {
   const submissionId = req.params.id;
   const subRow = db
@@ -7251,6 +7374,24 @@ app.get('/api/admin/system/update-status', requireAuth(['admin']), (_req, res) =
       behindCount > 0 ? runGitCmd(['log', '-n', '5', '--oneline', 'HEAD..origin/main']) : '';
     const pendingCommits = logRaw ? logRaw.split('\n').filter(Boolean) : [];
 
+    let recentCommits: Array<{ hash: string; date: string; subject: string }> = [];
+    try {
+      const historyRaw = runGitCmd(['log', '-n', '10', '--format=%h|%cs|%s']);
+      recentCommits = historyRaw
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => {
+          const [hash, date, ...rest] = line.split('|');
+          return { hash: hash || '', date: date || '', subject: rest.join('|') };
+        })
+        .filter((item) => item.hash && item.hash !== currentCommit);
+    } catch {
+      recentCommits = [];
+    }
+    const prevCfg = db
+      .prepare("SELECT value FROM system_config WHERE key = 'last_update_previous_commit'")
+      .get() as { value?: string } | undefined;
+
     res.json({
       supported: true,
       gitInitialized: true,
@@ -7259,6 +7400,8 @@ app.get('/api/admin/system/update-status', requireAuth(['admin']), (_req, res) =
       remoteUrl,
       behindCount,
       pendingCommits,
+      recentCommits,
+      lastPreviousCommit: prevCfg?.value || '',
       changelog,
       checkedAt: new Date().toISOString(),
     });
@@ -7295,6 +7438,12 @@ app.post('/api/admin/system/update-apply', requireAuth(['admin']), (req: AuthReq
     runGitCmd(['reset', '--hard', 'origin/main']);
 
     const newCommit = runGitCmd(['rev-parse', '--short', 'HEAD']);
+    if (previousCommit && previousCommit !== 'zip-release' && previousCommit !== newCommit) {
+      db.prepare('INSERT OR REPLACE INTO system_config (key, value) VALUES (?, ?)').run(
+        'last_update_previous_commit',
+        previousCommit
+      );
+    }
     const nodeBinDir = path.dirname(process.execPath);
     const candidateNpm = path.join(nodeBinDir, process.platform === 'win32' ? 'npm.cmd' : 'npm');
     const npmBin = fs.existsSync(candidateNpm)
@@ -7360,6 +7509,98 @@ app.post('/api/admin/system/update-apply', requireAuth(['admin']), (req: AuthReq
         err instanceof Error
           ? `Gagal update dari GitHub: ${err.message}`
           : 'Gagal memperbarui aplikasi dari GitHub.',
+    });
+  }
+});
+
+app.post('/api/admin/system/update-rollback', requireAuth(['admin']), (req: AuthRequest, res) => {
+  try {
+    const cwd = process.cwd();
+    if (!fs.existsSync(path.resolve(cwd, '.git')) || !hasValidGitHead()) {
+      res.status(400).json({ error: 'Repositori Git belum terinisialisasi di VPS.' });
+      return;
+    }
+
+    const fromCommit = runGitCmd(['rev-parse', '--short', 'HEAD']);
+    const requested = String((req.body as { targetCommit?: string })?.targetCommit || '').trim();
+    const prevRow = db
+      .prepare("SELECT value FROM system_config WHERE key = 'last_update_previous_commit'")
+      .get() as { value?: string } | undefined;
+
+    let targetCommit = requested || String(prevRow?.value || '').trim();
+    if (!targetCommit) {
+      targetCommit = runGitCmd(['rev-parse', '--short', 'HEAD~1']);
+    }
+
+    if (!/^[0-9a-f]{6,40}$/i.test(targetCommit)) {
+      res.status(400).json({ error: 'Hash commit tujuan rollback tidak valid.' });
+      return;
+    }
+
+    runGitCmd(['checkout', '-B', 'main']);
+    runGitCmd(['reset', '--hard', targetCommit]);
+    const toCommit = runGitCmd(['rev-parse', '--short', 'HEAD']);
+
+    const nodeBinDir = path.dirname(process.execPath);
+    const candidateNpm = path.join(nodeBinDir, process.platform === 'win32' ? 'npm.cmd' : 'npm');
+    const npmBin = fs.existsSync(candidateNpm)
+      ? candidateNpm
+      : process.platform === 'win32'
+        ? 'npm.cmd'
+        : 'npm';
+    const cmdEnv = {
+      ...process.env,
+      PATH: `${nodeBinDir}${path.delimiter}${process.env.PATH || ''}`,
+    };
+    const pkgChanged = (() => {
+      try {
+        const diff = runGitCmd(['diff', '--name-only', fromCommit, toCommit]);
+        return /(^|\n)package\.json(\n|$)/.test(diff);
+      } catch {
+        return true;
+      }
+    })();
+    if (pkgChanged) {
+      execFileSync(npmBin, ['install', '--legacy-peer-deps', '--no-audit', '--no-fund'], {
+        cwd,
+        encoding: 'utf8',
+        timeout: 120000,
+        env: cmdEnv,
+      });
+    }
+    execFileSync(npmBin, ['run', 'build'], {
+      cwd,
+      encoding: 'utf8',
+      timeout: 120000,
+      env: cmdEnv,
+    });
+
+    recordAuditLog({
+      actorId: req.user!.id,
+      actorName: req.user!.name,
+      actorRole: req.user!.role,
+      category: 'backup',
+      action: 'Rollback Versi Aplikasi CBT ke Commit Sebelumnya',
+      targetLabel: `${fromCommit} -> ${toCommit}`,
+    });
+
+    res.json({
+      rolledBack: true,
+      fromCommit,
+      toCommit,
+      restarting: true,
+      message: `Rollback berhasil ke versi ${toCommit} dan selesai build. Server sedang restart otomatis.`,
+    });
+
+    setTimeout(() => {
+      process.exit(0);
+    }, 1200);
+  } catch (err) {
+    res.status(500).json({
+      error:
+        err instanceof Error
+          ? `Gagal rollback versi: ${err.message}`
+          : 'Gagal melakukan rollback versi aplikasi.',
     });
   }
 });

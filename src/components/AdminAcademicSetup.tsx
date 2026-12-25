@@ -95,6 +95,7 @@ function toLocalDateTimeInput(iso?: string): string {
 
 function inferGradeLabelFromClass(className: string): string {
   const upper = className.trim().toUpperCase();
+  if (/^(SD|TRYOUT[\s\-_]*SD|VI\b|6\b)/i.test(upper)) return 'Tryout SD';
   if (upper.startsWith('IX') || upper.startsWith('9')) return 'Kelas IX';
   if (upper.startsWith('VIII') || upper.startsWith('8')) return 'Kelas VIII';
   if (upper.startsWith('VII') || upper.startsWith('7')) return 'Kelas VII';
@@ -2428,7 +2429,7 @@ export const AdminAcademicSetup: React.FC<AdminAcademicSetupProps> = ({
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 w-fit overflow-x-auto">
-              {['all', 'Kelas VII', 'Kelas VIII', 'Kelas IX'].map((g) => (
+              {['all', 'Kelas VII', 'Kelas VIII', 'Kelas IX', 'Tryout SD'].map((g) => (
                 <button
                   key={g}
                   type="button"
@@ -2670,7 +2671,7 @@ export const AdminAcademicSetup: React.FC<AdminAcademicSetupProps> = ({
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
               <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 w-fit overflow-x-auto">
-                {['all', 'Kelas VII', 'Kelas VIII', 'Kelas IX'].map((g) => (
+                {['all', 'Kelas VII', 'Kelas VIII', 'Kelas IX', 'Tryout SD'].map((g) => (
                   <button
                     key={g}
                     type="button"
@@ -3068,6 +3069,25 @@ export const AdminAcademicSetup: React.FC<AdminAcademicSetupProps> = ({
             </div>
 
             <form onSubmit={handleSaveStudent} className="space-y-3.5">
+              {!editingStudent && (
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 text-xs">
+                  <span className="font-medium text-[#0F294D]">
+                    Buat akun peserta <strong>Tryout SD</strong>?
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStuClass('SD-TRYOUT');
+                      if (!stuRoom || stuRoom.startsWith('Lab Komputer')) {
+                        setStuRoom('Ruang Tryout SD');
+                      }
+                    }}
+                    className="rounded-md bg-[#1D4ED8] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#1E40AF] cursor-pointer shrink-0"
+                  >
+                    Pakai Preset Tryout SD
+                  </button>
+                </div>
+              )}
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
                   Nama Lengkap Siswa
@@ -3109,7 +3129,10 @@ export const AdminAcademicSetup: React.FC<AdminAcademicSetupProps> = ({
                         {c.name} ({c.gradeLevel})
                       </option>
                     ))}
-                    {!classes.some((c) => c.name === stuClass) && stuClass && (
+                    {!classes.some((c) => c.name === 'SD-TRYOUT') && (
+                      <option value="SD-TRYOUT">SD-TRYOUT (Tryout SD)</option>
+                    )}
+                    {!classes.some((c) => c.name === stuClass) && stuClass && stuClass !== 'SD-TRYOUT' && (
                       <option value={stuClass}>{stuClass}</option>
                     )}
                   </select>
@@ -3198,7 +3221,7 @@ export const AdminAcademicSetup: React.FC<AdminAcademicSetupProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">Jenjang SMP</label>
+                  <label className="block text-xs font-semibold text-slate-700">Jenjang / Program</label>
                   <select
                     value={clsGrade}
                     onChange={(e) => setClsGrade(e.target.value)}
@@ -3207,6 +3230,7 @@ export const AdminAcademicSetup: React.FC<AdminAcademicSetupProps> = ({
                     <option value="Kelas VII">Kelas VII</option>
                     <option value="Kelas VIII">Kelas VIII</option>
                     <option value="Kelas IX">Kelas IX</option>
+                    <option value="Tryout SD">Tryout SD (Kelas VI SD)</option>
                   </select>
                 </div>
               </div>

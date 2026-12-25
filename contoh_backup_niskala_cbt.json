@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "exportedAt": "2026-12-19T03:03:28.337Z",
+  "schoolName": "SMP Negeri 1 Nusantara",
+  "checksum": "b8e383ebb5ee321adf088a00b972945d1367320c3a73d4907f074a7553c6468e",
+  "tables": {
+    "users": [
+      {
+        "id": "usr-admin-1",
+        "username": "admin",
+        "password_hash": "3a8e9cf36faf28acd27c9fb2ea95895d:8b7ad0c8c95dd0fea94fd7281fa404a3e33b435f6b02177ddaa91784feaedd4eb52684ecd8e28d3c0bf3c22e0d0cf77dd3d1eed8ea1e0c52428d21dbc8a2b209",
+        "name": "Administrator",
+        "role": "admin",
+        "class_name": "Tim Proktor",
+        "room": "Ruang Server Utama",
+        "nisn_or_nip": "admin",
+        "qr_code_token": "QR-ADM-001",
+        "subject": "Proktor Utama",
+        "permissions_json": "{}"
+      },
+      {
+        "id": "usr-stu-sample-1",
+        "username": "0091234561",
+        "password_hash": "6633feb94af7f0a44bee1556b806dace:24431c0c435d28b94eb543748d5506f73bb71562d6ee2635a2bd8240154da6d6869214bbe95470fbec594d69f657fcb143d95c0cb354031d6990403db46f7edf",
+        "name": "Alya Putri Ramadhani",
+        "role": "student",
+        "class_name": "IX-A",
+        "room": "Lab Komputer 02",
+        "nisn_or_nip": "0091234561",
+        "qr_code_token": "QR-SMP-IXA-01",
+        "subject": "",
+        "permissions_json": "{}"
+      },
+      {
+        "id": "usr-stu-sample-2",
+        "username": "0091234562",
+        "password_hash": "8569a6a76fafb80a763dae6a50da82b1:ddf32888dd30216ba2f878e774e0a1af0f2fcd415b8e8dcefc36e41d0933f196047c662f224cdd8de99d1f6441d3ae9ad04848361b657a16fd9456402d799bd3",
+        "name": "Bagas Pratama",
+        "role": "student",
+        "class_name": "VII-A",
+        "room": "Lab Komputer 01",
+        "nisn_or_nip": "0091234562",
+        "qr_code_token": "QR-SMP-VIIA-01",
+        "subject": "",
+        "permissions_json": "{}"
+      },
+      {
+        "id": "usr-teacher-sample",
+        "username": "guru01",
+        "password_hash": "a010813274ed42dca0ec59460c32b02d:2228e75a823863da55bb12a0d8c90931a8eb4c86fc04cd32d3315b2b2b49f7cd1a41430a600ae65d94a31a0cfbbf325308748e5d29fdf5e8c9350ab5c92f350d",
+        "name": "Ratna Sari, S.Pd.",
+        "role": "teacher",
+        "class_name": "MGMP Matematika, IPA Terpadu",
+        "room": "Ruang Guru",
+        "nisn_or_nip": "198608192011012008",
+        "qr_code_token": "QR-GRU-001",
+        "subject": "Matematika, IPA Terpadu",
+        "permissions_json": "{}"
+      }
+    ],
+    "classes": [
+      {
+        "id": "cls-7a",
+        "name": "VII-A",
+        "grade_level": "Kelas VII",
+        "homeroom_teacher": "Ratna Sari, S.Pd.",
+        "default_room": "Lab Komputer 01",
+        "capacity": 32,
+        "created_at": "2026-12-19T03:03:28.095Z"
+      },
+      {
+        "id": "cls-9a",
+        "name": "IX-A",
+        "grade_level": "Kelas IX",
+        "homeroom_teacher": "Budi Santoso, S.Pd.",
+        "default_room": "Lab Komputer 02",
+        "capacity": 32,
+        "created_at": "2026-12-19T03:03:28.095Z"
+      }
+    ],
+    "questionBanks": [
+      {
+        "id": "qb-sample-1",
+        "title": "Bank Soal Contoh Matematika IX",
+        "subject": "Matematika",
+        "grade_level": "Kelas IX",
+        "description": "Paket soal contoh untuk uji coba CBT.",
+        "archived": 0,
+        "archived_at": null,
+        "created_by": "usr-teacher-sample",
+        "created_at": "2026-12-19T03:03:28.095Z"
+      }
+    ],
+    "bankQuestions": [
+      {
+        "id": "bq-sample-1",
+        "bank_id": "qb-sample-1",
+        "order_index": 1,
+        "type": "single_choice",
+        "prompt": "Hasil dari $2^3 + 3^2$ adalah ....",
+        "image_url": null,
+        "topic": "Bilangan Berpangkat",
+        "difficulty": "mudah",
+        "points": 10,
+        "options_json": "[{\"id\":\"A\",\"label\":\"A\",\"text\":\"13\"},{\"id\":\"B\",\"label\":\"B\",\"text\":\"15\"},{\"id\":\"C\",\"label\":\"C\",\"text\":\"17\"},{\"id\":\"D\",\"label\":\"D\",\"text\":\"19\"}]",
+        "statements_json": null,
+        "matching_pairs_json": null,
+        "correct_answer_json": "\"C\"",
+        "rubric": "2^3 = 8 dan 3^2 = 9, sehingga 8 + 9 = 17.",
+        "archived": 0
+      },
+      {
+        "id": "bq-sample-2",
+        "bank_id": "qb-sample-1",
+        "order_index": 2,
+        "type": "single_choice",
+        "prompt": "Nilai $x$ yang memenuhi persamaan $3x - 6 = 12$ adalah ....",
+        "image_url": null,
+        "topic": "Persamaan Linear",
+        "difficulty": "mudah",
+        "points": 10,
+        "options_json": "[{\"id\":\"A\",\"label\":\"A\",\"text\":\"4\"},{\"id\":\"B\",\"label\":\"B\",\"text\":\"5\"},{\"id\":\"C\",\"label\":\"C\",\"text\":\"6\"},{\"id\":\"D\",\"label\":\"D\",\"text\":\"8\"}]",
+        "statements_json": null,
+        "matching_pairs_json": null,
+        "correct_answer_json": "\"C\"",
+        "rubric": "3x = 18, maka x = 6.",
+        "archived": 0
+      }
+    ],
+    "examBatches": [],
+    "exams": [],
+    "questions": [],
+    "examSessions": [],
+    "submissions": [],
+    "submissionAttempts": [],
+    "proctoringLogs": [],
+    "notifications": [],
+    "auditLogs": [],
+    "systemConfig": []
+  }
+}

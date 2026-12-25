@@ -113,6 +113,8 @@ export const AdminBackupAuditCenter: React.FC<AdminBackupAuditCenterProps> = ({
     remoteUrl?: string;
     behindCount?: number;
     pendingCommits?: string[];
+    recentCommits?: Array<{ hash: string; date: string; subject: string }>;
+    lastPreviousCommit?: string;
     changelog?: string;
     checkedAt?: string;
     note?: string;
@@ -120,6 +122,8 @@ export const AdminBackupAuditCenter: React.FC<AdminBackupAuditCenterProps> = ({
   } | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [applyingUpdate, setApplyingUpdate] = useState(false);
+  const [rollingBackUpdate, setRollingBackUpdate] = useState(false);
+  const [selectedRollbackCommit, setSelectedRollbackCommit] = useState('');
   const [updateNotice, setUpdateNotice] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -131,6 +135,11 @@ export const AdminBackupAuditCenter: React.FC<AdminBackupAuditCenterProps> = ({
     try {
       const res = await apiFetch<NonNullable<typeof updateStatus>>('/api/admin/system/update-status');
       setUpdateStatus(res);
+      if (res.lastPreviousCommit) {
+        setSelectedRollbackCommit(res.lastPreviousCommit);
+      } else if (res.recentCommits && res.recentCommits.length > 0) {
+        setSelectedRollbackCommit(res.recentCommits[0].hash);
+      }
     } catch (err) {
       setUpdateNotice({
         type: 'error',
@@ -138,6 +147,45 @@ export const AdminBackupAuditCenter: React.FC<AdminBackupAuditCenterProps> = ({
       });
     } finally {
       setCheckingUpdate(false);
+    }
+  };
+
+  const handleRollbackSystemUpdate = async () => {
+    const target = selectedRollbackCommit || updateStatus?.lastPreviousCommit || '';
+    if (!target) return;
+    if (
+      !window.confirm(
+        `Kembalikan (rollback) aplikasi CBT ke versi commit ${target}? Server akan build ulang dan restart otomatis.`
+      )
+    ) {
+      return;
+    }
+    setRollingBackUpdate(true);
+    setUpdateNotice(null);
+    try {
+      const res = await apiFetch<{
+        rolledBack: boolean;
+        fromCommit: string;
+        toCommit: string;
+        message: string;
+      }>('/api/admin/system/update-rollback', {
+        method: 'POST',
+        body: JSON.stringify({ targetCommit: target }),
+      });
+      setUpdateNotice({
+        type: 'success',
+        text: res.message || `Rollback berhasil (${res.fromCommit} -> ${res.toCommit}).`,
+      });
+      setTimeout(() => {
+        void handleCheckSystemUpdate();
+      }, 4500);
+    } catch (err) {
+      setUpdateNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Gagal rollback versi aplikasi.',
+      });
+    } finally {
+      setRollingBackUpdate(false);
     }
   };
 
@@ -770,6 +818,36 @@ export const AdminBackupAuditCenter: React.FC<AdminBackupAuditCenterProps> = ({
                           <li key={c}>{c}</li>
                         ))}
                       </ul>
+                    )}
+                    {updateStatus.recentCommits && updateStatus.recentCommits.length > 0 && (
+                      <div className="pt-2.5 mt-2 border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center gap-2 justify-between">
+                        <div className="flex-1 min-w-0">
+                          <p className="font-semibold text-[#0F294D] mb-1">
+                            Rollback ke Versi Sebelumnya (Jika Update Tidak Sesuai)
+                          </p>
+                          <select
+                            value={selectedRollbackCommit}
+                            onChange={(e) => setSelectedRollbackCommit(e.target.value)}
+                            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-[11px] text-slate-800"
+                          >
+                            {updateStatus.recentCommits.map((c) => (
+                              <option key={c.hash} value={c.hash}>
+                                {c.hash} ({c.date}) — {c.subject.slice(0, 65)}
+                                {c.hash === updateStatus.lastPreviousCommit ? ' [Sebelum Update Terakhir]' : ''}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={rollingBackUpdate || applyingUpdate || !selectedRollbackCommit}
+                          onClick={() => void handleRollbackSystemUpdate()}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer disabled:opacity-50 shrink-0 self-end sm:self-auto"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          {rollingBackUpdate ? 'Rollback & Build...' : 'Rollback Versi'}
+                        </button>
+                      </div>
                     )}
                     {updateStatus.changelog && (
                       <details className="pt-2 border-t border-slate-200/80">

@@ -16,6 +16,7 @@ import {
   RefreshCw,
   BookOpenCheck,
   RotateCcw,
+  Trophy,
   X,
 } from 'lucide-react';
 import { apiFetch } from '../lib/apiClient';
@@ -30,6 +31,7 @@ import { useOnlineStatus } from '../hooks/usePWA';
 import { StudentReviewModal } from './StudentReviewModal';
 import type {
   Exam,
+  LeaderboardEntry,
   NotificationItem,
   Question,
   StudentFollowupNotice,
@@ -127,11 +129,48 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
 
-  const studentGradeLevel = (user.className || '').startsWith('VII-')
-    ? 'Kelas VII'
-    : (user.className || '').startsWith('VIII-')
-      ? 'Kelas VIII'
-      : 'Kelas IX';
+  // Leaderboard modal state
+  const [leaderboardExam, setLeaderboardExam] = useState<{
+    id: string;
+    title: string;
+    subject: string;
+  } | null>(null);
+  const [leaderboardEntries, setLeaderboardEntries] = useState<LeaderboardEntry[]>([]);
+  const [leaderboardLoading, setLeaderboardLoading] = useState(false);
+  const [leaderboardError, setLeaderboardError] = useState<string | null>(null);
+
+  const handleOpenLeaderboard = async (examId: string, title: string, subject: string) => {
+    setLeaderboardExam({ id: examId, title, subject });
+    setLeaderboardLoading(true);
+    setLeaderboardError(null);
+    try {
+      const res = await apiFetch<{ entries: LeaderboardEntry[] }>(
+        `/api/exams/${examId}/leaderboard`
+      );
+      setLeaderboardEntries(res.entries || []);
+    } catch (err) {
+      setLeaderboardError(
+        err instanceof Error ? err.message : 'Leaderboard belum dibuka oleh panitia.'
+      );
+      setLeaderboardEntries([]);
+    } finally {
+      setLeaderboardLoading(false);
+    }
+  };
+
+  const upperClass = (user.className || '').trim().toUpperCase();
+  const studentGradeLevel =
+    upperClass.startsWith('SD') ||
+    upperClass.includes('TRYOUT') ||
+    upperClass.startsWith('VI-') ||
+    upperClass === 'VI' ||
+    upperClass.startsWith('6')
+      ? 'Tryout SD'
+      : upperClass.startsWith('VII-') || upperClass === 'VII'
+        ? 'Kelas VII'
+        : upperClass.startsWith('VIII-') || upperClass === 'VIII'
+          ? 'Kelas VIII'
+          : 'Kelas IX';
 
   const loadData = async () => {
     try {
@@ -525,7 +564,19 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                         </div>
                       </div>
 
-                      <div className="shrink-0">
+                      <div className="shrink-0 flex flex-col items-start sm:items-end gap-2">
+                        {exam.showLeaderboard && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleOpenLeaderboard(exam.id, exam.title, exam.subject)
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 whitespace-nowrap cursor-pointer"
+                          >
+                            <Trophy className="h-3.5 w-3.5 text-amber-600" />
+                            Leaderboard
+                          </button>
+                        )}
                         {alreadyDone ? (
                           <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#15803D]">
                             <CheckCircle2 className="h-4 w-4" />
@@ -1069,6 +1120,80 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Leaderboard Tryout Modal */}
+      {leaderboardExam && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-2xl max-h-[86vh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden">
+            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4 bg-gradient-to-r from-amber-50 to-white">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Trophy className="h-5 w-5 text-amber-600 shrink-0" />
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-[#0F294D] truncate">
+                    Leaderboard · {leaderboardExam.title}
+                  </h3>
+                  <p className="text-xs text-slate-500">{leaderboardExam.subject}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLeaderboardExam(null)}
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-5">
+              {leaderboardLoading ? (
+                <p className="py-8 text-center text-sm text-slate-500">Memuat peringkat...</p>
+              ) : leaderboardError ? (
+                <p className="py-8 text-center text-sm text-[#B91C1C]">{leaderboardError}</p>
+              ) : leaderboardEntries.length === 0 ? (
+                <p className="py-8 text-center text-sm text-slate-500">
+                  Belum ada peserta yang selesai mengerjakan tryout ini.
+                </p>
+              ) : (
+                <div className="overflow-x-auto rounded-xl border border-slate-200">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-600">
+                      <tr>
+                        <th className="px-3 py-2.5 w-14 text-center">Rank</th>
+                        <th className="px-3 py-2.5">Nama Peserta</th>
+                        <th className="px-3 py-2.5">Kelas</th>
+                        <th className="px-3 py-2.5 text-right">Nilai</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {leaderboardEntries.map((entry) => (
+                        <tr
+                          key={entry.studentId}
+                          className={entry.isMe ? 'bg-blue-50/70 font-semibold' : 'hover:bg-slate-50/70'}
+                        >
+                          <td className="px-3 py-2.5 text-center font-mono font-bold">
+                            #{entry.rank}
+                          </td>
+                          <td className="px-3 py-2.5 text-slate-900">
+                            {entry.studentName}{' '}
+                            {entry.isMe && (
+                              <span className="ml-1 rounded bg-[#1D4ED8] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                                Anda
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-3 py-2.5 text-slate-600">{entry.studentClass}</td>
+                          <td className="px-3 py-2.5 text-right font-mono text-sm font-bold text-[#0F294D]">
+                            {entry.finalScore}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>

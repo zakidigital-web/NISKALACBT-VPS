@@ -290,6 +290,7 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
   const [exAllowStudentReview, setExAllowStudentReview] = useState(false);
   const [exShowCorrectAnswers, setExShowCorrectAnswers] = useState(false);
   const [exRequireFullscreen, setExRequireFullscreen] = useState(false);
+  const [exShowLeaderboard, setExShowLeaderboard] = useState(false);
 
   // Concurrent Batch form state
   const [batchName, setBatchName] = useState('PTS Genap Serentak');
@@ -305,6 +306,7 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
   const [batchAllowStudentReview, setBatchAllowStudentReview] = useState(false);
   const [batchShowCorrectAnswers, setBatchShowCorrectAnswers] = useState(false);
   const [batchRequireFullscreen, setBatchRequireFullscreen] = useState(false);
+  const [batchShowLeaderboard, setBatchShowLeaderboard] = useState(false);
   const [batchShuffleQuestions, setBatchShuffleQuestions] = useState(false);
   const [batchShuffleOptions, setBatchShuffleOptions] = useState(false);
   const [gradeDrafts, setGradeDrafts] = useState<GradeDraft[]>(DEFAULT_GRADE_DRAFTS);
@@ -504,6 +506,7 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
     setExAllowStudentReview(false);
     setExShowCorrectAnswers(false);
     setExRequireFullscreen(false);
+    setExShowLeaderboard(false);
 
     setBatchName('PTS Genap Serentak');
     setBatchDate(getTodayDateInput());
@@ -518,6 +521,7 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
     setBatchAllowStudentReview(false);
     setBatchShowCorrectAnswers(false);
     setBatchRequireFullscreen(false);
+    setBatchShowLeaderboard(false);
     setBatchShuffleQuestions(false);
     setBatchShuffleOptions(false);
     setGradeDrafts(buildDefaultGradeDrafts(activeQuestionBanks));
@@ -569,6 +573,7 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
     setExAllowStudentReview(Boolean(ex.allowStudentReview));
     setExShowCorrectAnswers(Boolean(ex.showCorrectAnswers));
     setExRequireFullscreen(Boolean(ex.requireFullscreen));
+    setExShowLeaderboard(Boolean(ex.showLeaderboard));
     setModalOpen(true);
   };
 
@@ -658,6 +663,7 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
           allowStudentReview: exAllowStudentReview,
           showCorrectAnswers: exAllowStudentReview ? exShowCorrectAnswers : false,
           requireFullscreen: exRequireFullscreen,
+          showLeaderboard: exShowLeaderboard,
           sourceBankId: exSourceBankId || undefined,
         };
 
@@ -714,6 +720,7 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
             allowStudentReview: batchAllowStudentReview,
             showCorrectAnswers: batchAllowStudentReview ? batchShowCorrectAnswers : false,
             requireFullscreen: batchRequireFullscreen,
+            showLeaderboard: batchShowLeaderboard,
             shuffleQuestions: batchShuffleQuestions,
             shuffleOptions: batchShuffleOptions,
             gradeConfigs: activeGrades,
@@ -1303,7 +1310,7 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
               <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 w-fit overflow-x-auto">
-                {['all', 'Kelas VII', 'Kelas VIII', 'Kelas IX'].map((g) => (
+                {['all', 'Kelas VII', 'Kelas VIII', 'Kelas IX', 'Tryout SD'].map((g) => (
                   <button
                     key={g}
                     type="button"
@@ -1771,6 +1778,7 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
                         <option value="Kelas VII">Kelas VII</option>
                         <option value="Kelas VIII">Kelas VIII</option>
                         <option value="Kelas IX">Kelas IX</option>
+                        <option value="Tryout SD">Tryout SD</option>
                       </select>
                     </div>
                   </div>
@@ -2049,6 +2057,20 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
                         </span>
                       </span>
                     </label>
+                    <label className="sm:col-span-2 flex items-start gap-2.5 cursor-pointer border-t border-slate-100 pt-2.5 text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={exShowLeaderboard}
+                        onChange={(e) => setExShowLeaderboard(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 accent-[#1D4ED8]"
+                      />
+                      <span>
+                        <strong className="text-[#0F294D]">Tampilkan Leaderboard Tryout ke Peserta (Opsional)</strong>
+                        <span className="block text-[11px] text-slate-500">
+                          Jika aktif, siswa dapat melihat papan peringkat nilai sementara/akhir pada ujian atau Tryout SD ini. Admin &amp; guru tetap dapat memantau leaderboard kapan saja.
+                        </span>
+                      </span>
+                    </label>
                   </div>
 
                   {/* Collapsible Advanced Options (KKM, Max Violations) */}
@@ -2317,6 +2339,20 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
                         <strong className="text-[#0F294D]">Mode Wajib Fullscreen</strong>
                         <span className="block text-[11px] text-slate-500">
                           Jika aktif, siswa tidak dapat mengklik jawaban sebelum masuk mode layar penuh (Android/Desktop Chrome, Brave, Edge, Firefox).
+                        </span>
+                      </span>
+                    </label>
+                    <label className="sm:col-span-2 flex items-start gap-2.5 cursor-pointer border-t border-slate-100 pt-2.5 text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={batchShowLeaderboard}
+                        onChange={(e) => setBatchShowLeaderboard(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 accent-[#1D4ED8]"
+                      />
+                      <span>
+                        <strong className="text-[#0F294D]">Tampilkan Leaderboard Tryout ke Peserta (Opsional)</strong>
+                        <span className="block text-[11px] text-slate-500">
+                          Jika aktif, papan peringkat nilai ditampilkan kepada peserta di portal siswa.
                         </span>
                       </span>
                     </label>

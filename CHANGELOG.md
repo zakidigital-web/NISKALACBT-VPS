@@ -4,6 +4,21 @@ Seluruh catatan pembaruan fitur, optimasi, dan perbaikan bug pada **Niskala CBT 
 
 ---
 
+## [2026-12-26] — Rollback Update VPS, Akun Tryout SD & Leaderboard Tryout (Opsional)
+
+### Fitur Baru
+- **Rollback Versi Update GitHub (Khusus VPS)**:
+  - Menyimpan commit sebelumnya (`last_update_previous_commit`) saat menjalankan **Update dari GitHub**, serta menampilkan daftar 10 commit terakhir di **Backup, Audit & Reset DB** (`AdminBackupAuditCenter.tsx`).
+  - Menambahkan tombol **Rollback Versi** (`POST /api/admin/system/update-rollback`) untuk mengembalikan kode aplikasi ke commit/versi sebelumnya, membangun ulang (`npm run build`), dan merestart layanan VPS secara aman.
+- **Dukungan Akun & Jadwal Tryout SD**:
+  - Memperbarui normalisasi kelas pada `server.ts`, `AdminAcademicSetup.tsx`, `AdminCrossGradeOrchestrator.tsx`, dan `StudentPortal.tsx` agar kelas `SD-TRYOUT`, `VI-*`, atau `6-*` otomatis dikenali sebagai jenjang **`Tryout SD`**.
+  - Menambahkan tombol preset cepat **Pakai Preset Tryout SD** pada modal tambah peserta serta filter jenjang **Tryout SD** di Setup Akademik & Penjadwalan Ujian.
+- **Leaderboard Tryout (Opsional)**:
+  - Menambahkan kolom `exams.show_leaderboard` (default `0` / disembunyikan) dan opsi **Tampilkan Leaderboard Tryout ke Peserta (Opsional)** saat membuat jadwal ujian maupun di toolbar **Analitik & Penilaian** (`TeacherAnalyticsAndGrading.tsx`).
+  - Menambahkan endpoint `GET /api/exams/:examId/leaderboard` serta modal **Leaderboard Tryout** bagi Admin/Guru (selalu dapat memantau peringkat) dan di Portal Siswa (`StudentPortal.tsx`, hanya muncul jika diaktifkan panitia).
+
+---
+
 ## [2026-12-26] — Geofencing Area Sekolah (Opsional) & Pemantauan Live Lebih Lebar/Detil
 
 ### Fitur Baru

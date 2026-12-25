@@ -21,6 +21,8 @@ import {
   Eye,
   EyeOff,
   Pencil,
+  Trophy,
+  X,
 } from 'lucide-react';
 import { apiFetch } from '../lib/apiClient';
 import { exportAnalyticsToExcel, exportAnalyticsToPdf } from '../lib/exportReports';
@@ -29,6 +31,7 @@ import { StudentReviewModal } from './StudentReviewModal';
 import type {
   Exam,
   ExamAnalyticsSummary,
+  LeaderboardEntry,
   Question,
   SchoolBranding,
   SubmissionRecord,
@@ -70,6 +73,10 @@ export const TeacherAnalyticsAndGrading: React.FC<TeacherAnalyticsAndGradingProp
   const [aiAssistingId, setAiAssistingId] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [leaderboardLoading, setLeaderboardLoading] = useState(false);
+  const [leaderboardEntries, setLeaderboardEntries] = useState<LeaderboardEntry[]>([]);
+  const [savingLeaderboardToggle, setSavingLeaderboardToggle] = useState(false);
 
   const activeExamId = selectedExamId || exams[0]?.id || '';
 
@@ -226,6 +233,48 @@ export const TeacherAnalyticsAndGrading: React.FC<TeacherAnalyticsAndGradingProp
     }
   };
 
+  const handleOpenLeaderboard = async () => {
+    if (!activeExamId) return;
+    setLeaderboardOpen(true);
+    setLeaderboardLoading(true);
+    try {
+      const res = await apiFetch<{ entries: LeaderboardEntry[] }>(
+        `/api/exams/${activeExamId}/leaderboard`
+      );
+      setLeaderboardEntries(res.entries || []);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Gagal memuat leaderboard tryout.'
+      );
+    } finally {
+      setLeaderboardLoading(false);
+    }
+  };
+
+  const handleToggleShowLeaderboard = async () => {
+    if (!activeExamId || !analytics) return;
+    setSavingLeaderboardToggle(true);
+    setErrorMsg(null);
+    try {
+      const nextVal = !Boolean(analytics.exam.showLeaderboard);
+      const res = await apiFetch<{ exam: Exam }>(`/api/exams/${activeExamId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ showLeaderboard: nextVal }),
+      });
+      setAnalytics((prev) => (prev ? { ...prev, exam: res.exam } : prev));
+      setStatusMsg(
+        `Leaderboard Tryout sekarang ${res.exam.showLeaderboard ? 'ditampilkan ke peserta' : 'disembunyikan dari peserta'}.`
+      );
+      onExamsChanged?.();
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Gagal mengubah visibilitas leaderboard.'
+      );
+    } finally {
+      setSavingLeaderboardToggle(false);
+    }
+  };
+
   const handleToggleReviewPolicy = async (
     nextAllow: boolean,
     nextShowCorrect?: boolean,
@@ -330,6 +379,15 @@ export const TeacherAnalyticsAndGrading: React.FC<TeacherAnalyticsAndGradingProp
                 <button
                   type="button"
                   disabled={!analytics}
+                  onClick={() => void handleOpenLeaderboard()}
+                  className="inline-flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                >
+                  <Trophy className="h-4 w-4 text-amber-600" />
+                  Leaderboard Tryout
+                </button>
+                <button
+                  type="button"
+                  disabled={!analytics}
                   onClick={() => analytics && exportAnalyticsToExcel(analytics)}
                   className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-[#0F294D] hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
                 >
@@ -371,6 +429,21 @@ export const TeacherAnalyticsAndGrading: React.FC<TeacherAnalyticsAndGradingProp
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={savingLeaderboardToggle}
+                    onClick={() => void handleToggleShowLeaderboard()}
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-50 ${
+                      analytics.exam.showLeaderboard
+                        ? 'border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <Trophy className="h-3.5 w-3.5" />
+                    {analytics.exam.showLeaderboard
+                      ? 'Leaderboard: Publik'
+                      : 'Leaderboard: Privat'}
+                  </button>
                   <button
                     type="button"
                     disabled={savingReviewPolicy}
@@ -933,6 +1006,119 @@ export const TeacherAnalyticsAndGrading: React.FC<TeacherAnalyticsAndGradingProp
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Leaderboard Tryout Modal */}
+      {leaderboardOpen && analytics && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden">
+            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4 bg-gradient-to-r from-amber-50 to-white">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Trophy className="h-5 w-5 text-amber-600 shrink-0" />
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-[#0F294D] truncate">
+                    Leaderboard Tryout · {analytics.exam.title}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {analytics.exam.subject} · {analytics.exam.gradeLevel} · Visibilitas siswa:{' '}
+                    <span className="font-semibold text-[#0F294D]">
+                      {analytics.exam.showLeaderboard ? 'Ditampilkan' : 'Disembunyikan'}
+                    </span>
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={savingLeaderboardToggle}
+                  onClick={() => void handleToggleShowLeaderboard()}
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50 ${
+                    analytics.exam.showLeaderboard
+                      ? 'border-amber-300 bg-amber-100 text-amber-900'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  {analytics.exam.showLeaderboard ? 'Sembunyikan dari Siswa' : 'Tampilkan ke Siswa'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLeaderboardOpen(false)}
+                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5">
+              {leaderboardLoading ? (
+                <p className="py-8 text-center text-sm text-slate-500">Memuat peringkat...</p>
+              ) : leaderboardEntries.length === 0 ? (
+                <p className="py-8 text-center text-sm text-slate-500">
+                  Belum ada peserta yang mengumpulkan ujian ini.
+                </p>
+              ) : (
+                <div className="overflow-x-auto rounded-xl border border-slate-200">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-600">
+                      <tr>
+                        <th className="px-3 py-2.5 w-14 text-center">Peringkat</th>
+                        <th className="px-3 py-2.5">Nama Peserta</th>
+                        <th className="px-3 py-2.5">Kelas / Asal</th>
+                        <th className="px-3 py-2.5 text-right">Nilai</th>
+                        <th className="px-3 py-2.5">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {leaderboardEntries.map((entry) => (
+                        <tr key={entry.studentId} className="hover:bg-slate-50/70">
+                          <td className="px-3 py-2.5 text-center font-mono font-bold">
+                            {entry.rank <= 3 ? (
+                              <span
+                                className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-[11px] ${
+                                  entry.rank === 1
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : entry.rank === 2
+                                      ? 'bg-slate-200 text-slate-800'
+                                      : 'bg-orange-100 text-orange-800'
+                                }`}
+                              >
+                                #{entry.rank}
+                              </span>
+                            ) : (
+                              `#${entry.rank}`
+                            )}
+                          </td>
+                          <td className="px-3 py-2.5 font-semibold text-slate-900">
+                            {entry.studentName}
+                          </td>
+                          <td className="px-3 py-2.5 text-slate-600">
+                            {entry.studentClass}
+                            {entry.studentRoom ? ` · ${entry.studentRoom}` : ''}
+                          </td>
+                          <td className="px-3 py-2.5 text-right font-mono text-sm font-bold text-[#0F294D]">
+                            {entry.finalScore}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <span
+                              className={`inline-flex rounded px-2 py-0.5 font-semibold ${
+                                entry.passedKkm
+                                  ? 'bg-emerald-50 text-[#15803D]'
+                                  : 'bg-red-50 text-[#B91C1C]'
+                              }`}
+                            >
+                              {entry.passedKkm ? 'Tuntas' : 'Di bawah KKM'}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>
