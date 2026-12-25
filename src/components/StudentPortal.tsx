@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiFetch } from '../lib/apiClient';
+import { tryGetBrowserGeolocation } from '../lib/geoHelper';
 import {
   getPendingOutboxItems,
   removeOutboxItem,
@@ -266,6 +267,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
         browser = `Safari${browserMatch(/Version\/([\d.]+)/)}`;
 
       const deviceInfo = `${os} · ${browser}`;
+      const location = await tryGetBrowserGeolocation(5000);
       const tokenRequired = selectedExam.requireToken !== false;
       const res = await apiFetch<{
         session: {
@@ -283,6 +285,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
           examId: selectedExam.id,
           token: tokenRequired ? tokenInput.trim().toUpperCase() : '',
           deviceInfo,
+          location,
         }),
       });
       onStartExamSession({

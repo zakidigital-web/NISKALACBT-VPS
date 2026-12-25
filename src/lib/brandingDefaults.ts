@@ -24,6 +24,11 @@ export const DEFAULT_SCHOOL_BRANDING: SchoolBranding = {
   bgPattern: 'default',
   showDemoAccounts: true,
   showCreatedBy: true,
+  geofenceEnabled: false,
+  geofenceLat: null,
+  geofenceLng: null,
+  geofenceRadiusMeters: 200,
+  geofenceAllowedIps: '',
 };
 
 export const BG_PATTERN_OPTIONS: Array<{

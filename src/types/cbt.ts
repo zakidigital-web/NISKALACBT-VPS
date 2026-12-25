@@ -182,6 +182,11 @@ export interface ExamSession {
   maxViolations: number;
   integrityScore: number;
   deviceInfo: string;
+  clientIp?: string;
+  locationLat?: number | null;
+  locationLng?: number | null;
+  locationAccuracy?: number | null;
+  locationDistanceM?: number | null;
   lastHeartbeatAt: string;
   startedAt?: string | null;
   submittedAt?: string | null;
@@ -436,6 +441,11 @@ export interface SchoolBranding {
   bgPattern?: CbtBgPattern;
   showDemoAccounts: boolean;
   showCreatedBy?: boolean;
+  geofenceEnabled?: boolean;
+  geofenceLat?: number | null;
+  geofenceLng?: number | null;
+  geofenceRadiusMeters?: number;
+  geofenceAllowedIps?: string;
   demoAdminName?: string;
 }
 

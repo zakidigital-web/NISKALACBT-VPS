@@ -228,6 +228,19 @@ function getEnrichedSession(sessionId: string): ExamSession | null {
     maxViolations: Number(r.max_violations),
     integrityScore: Number(r.integrity_score),
     deviceInfo: String(r.device_info),
+    clientIp: r.client_ip ? String(r.client_ip) : '',
+    locationLat:
+      r.location_lat !== null && r.location_lat !== undefined ? Number(r.location_lat) : null,
+    locationLng:
+      r.location_lng !== null && r.location_lng !== undefined ? Number(r.location_lng) : null,
+    locationAccuracy:
+      r.location_accuracy !== null && r.location_accuracy !== undefined
+        ? Number(r.location_accuracy)
+        : null,
+    locationDistanceM:
+      r.location_distance_m !== null && r.location_distance_m !== undefined
+        ? Number(r.location_distance_m)
+        : null,
     lastHeartbeatAt: String(r.last_heartbeat_at),
     startedAt: r.started_at ? String(r.started_at) : null,
     submittedAt: r.submitted_at ? String(r.submitted_at) : null,
@@ -658,6 +671,24 @@ function getSchoolBranding(): SchoolBranding {
       typeof saved.showCreatedBy === 'boolean'
         ? saved.showCreatedBy
         : DEFAULT_SCHOOL_BRANDING.showCreatedBy,
+    geofenceEnabled:
+      typeof saved.geofenceEnabled === 'boolean'
+        ? saved.geofenceEnabled
+        : DEFAULT_SCHOOL_BRANDING.geofenceEnabled,
+    geofenceLat:
+      typeof saved.geofenceLat === 'number' && Number.isFinite(saved.geofenceLat)
+        ? saved.geofenceLat
+        : null,
+    geofenceLng:
+      typeof saved.geofenceLng === 'number' && Number.isFinite(saved.geofenceLng)
+        ? saved.geofenceLng
+        : null,
+    geofenceRadiusMeters:
+      typeof saved.geofenceRadiusMeters === 'number' && Number.isFinite(saved.geofenceRadiusMeters)
+        ? Math.max(20, Math.min(50_000, Math.round(saved.geofenceRadiusMeters)))
+        : 200,
+    geofenceAllowedIps:
+      typeof saved.geofenceAllowedIps === 'string' ? saved.geofenceAllowedIps : '',
     demoAdminName: primaryAdmin?.name || 'Admin Utama',
   };
 }
@@ -673,8 +704,106 @@ function saveSchoolBranding(next: SchoolBranding): void {
 // ========================
 // Public & Auth Routes
 // ========================
-app.get('/api/branding', (_req, res) => {
-  res.json({ branding: getSchoolBranding() });
+function extractClientIp(req: express.Request): string {
+  const xff = req.headers['x-forwarded-for'];
+  const raw = Array.isArray(xff) ? xff[0] : typeof xff === 'string' ? xff.split(',')[0] : '';
+  const candidate = (raw || req.socket?.remoteAddress || '').trim();
+  return candidate.replace(/^::ffff:/i, '');
+}
+
+function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 6371000;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+}
+
+function isIpInGeofenceWhitelist(clientIp: string, allowedIpsRaw?: string): boolean {
+  if (!clientIp || !allowedIpsRaw) return false;
+  const tokens = allowedIpsRaw
+    .split(/[\s,;]+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+  return tokens.some((token) => clientIp === token || clientIp.startsWith(token));
+}
+
+function evaluateStudentGeofence(
+  branding: SchoolBranding,
+  clientIp: string,
+  location?: { lat?: unknown; lng?: unknown; accuracy?: unknown } | null
+): {
+  allowed: boolean;
+  lat: number | null;
+  lng: number | null;
+  accuracy: number | null;
+  distanceM: number | null;
+  reason?: string;
+} {
+  const rawLat = location?.lat !== undefined && location?.lat !== null ? Number(location.lat) : NaN;
+  const rawLng = location?.lng !== undefined && location?.lng !== null ? Number(location.lng) : NaN;
+  const rawAcc =
+    location?.accuracy !== undefined && location?.accuracy !== null
+      ? Math.round(Number(location.accuracy))
+      : NaN;
+  const hasCoords =
+    Number.isFinite(rawLat) &&
+    Number.isFinite(rawLng) &&
+    Math.abs(rawLat) <= 90 &&
+    Math.abs(rawLng) <= 180;
+  const lat = hasCoords ? Number(rawLat.toFixed(6)) : null;
+  const lng = hasCoords ? Number(rawLng.toFixed(6)) : null;
+  const accuracy = Number.isFinite(rawAcc) && rawAcc >= 0 ? rawAcc : null;
+
+  const hasSchoolCenter =
+    typeof branding.geofenceLat === 'number' &&
+    typeof branding.geofenceLng === 'number' &&
+    Number.isFinite(branding.geofenceLat) &&
+    Number.isFinite(branding.geofenceLng);
+  const distanceM =
+    hasCoords && hasSchoolCenter
+      ? haversineMeters(lat!, lng!, branding.geofenceLat!, branding.geofenceLng!)
+      : null;
+
+  if (!branding.geofenceEnabled || !hasSchoolCenter) {
+    return { allowed: true, lat, lng, accuracy, distanceM };
+  }
+
+  if (isIpInGeofenceWhitelist(clientIp, branding.geofenceAllowedIps)) {
+    return { allowed: true, lat, lng, accuracy, distanceM };
+  }
+
+  const maxRadius = Math.max(20, Math.min(50_000, Number(branding.geofenceRadiusMeters || 200)));
+  if (!hasCoords || distanceM === null) {
+    return {
+      allowed: false,
+      lat: null,
+      lng: null,
+      accuracy: null,
+      distanceM: null,
+      reason: `Akses ujian dibatasi di area sekolah (radius ${maxRadius} m). Aktifkan GPS & izinkan akses lokasi pada browser Anda.`,
+    };
+  }
+
+  if (distanceM > maxRadius) {
+    return {
+      allowed: false,
+      lat,
+      lng,
+      accuracy,
+      distanceM,
+      reason: `Anda berada di luar area sekolah (${distanceM} m dari titik sekolah, batas maksimal ${maxRadius} m).`,
+    };
+  }
+
+  return { allowed: true, lat, lng, accuracy, distanceM };
+}
+
+app.get('/api/branding', (req, res) => {
+  res.json({ branding: getSchoolBranding(), clientIp: extractClientIp(req) });
 });
 
 app.put('/api/branding', requireAuth(['admin']), (req: AuthRequest, res) => {
@@ -766,6 +895,30 @@ app.put('/api/branding', requireAuth(['admin']), (req: AuthRequest, res) => {
       typeof body.showCreatedBy === 'boolean'
         ? body.showCreatedBy
         : current.showCreatedBy,
+    geofenceEnabled:
+      typeof body.geofenceEnabled === 'boolean'
+        ? body.geofenceEnabled
+        : current.geofenceEnabled,
+    geofenceLat:
+      body.geofenceLat === null
+        ? null
+        : typeof body.geofenceLat === 'number' && Number.isFinite(body.geofenceLat)
+          ? Number(body.geofenceLat.toFixed(6))
+          : current.geofenceLat ?? null,
+    geofenceLng:
+      body.geofenceLng === null
+        ? null
+        : typeof body.geofenceLng === 'number' && Number.isFinite(body.geofenceLng)
+          ? Number(body.geofenceLng.toFixed(6))
+          : current.geofenceLng ?? null,
+    geofenceRadiusMeters:
+      typeof body.geofenceRadiusMeters === 'number' && Number.isFinite(body.geofenceRadiusMeters)
+        ? Math.max(20, Math.min(50_000, Math.round(body.geofenceRadiusMeters)))
+        : current.geofenceRadiusMeters ?? 200,
+    geofenceAllowedIps:
+      typeof body.geofenceAllowedIps === 'string'
+        ? sanitizeShortText(body.geofenceAllowedIps, '', 500)
+        : current.geofenceAllowedIps ?? '',
   };
 
   saveSchoolBranding(next);
@@ -791,11 +944,12 @@ app.get('/api/crypto/public-key', (_req, res) => {
 });
 
 app.post('/api/auth/login', (req, res) => {
-  const { username, password, qrCodeToken, demoRole } = req.body as {
+  const { username, password, qrCodeToken, demoRole, location } = req.body as {
     username?: string;
     password?: string;
     qrCodeToken?: string;
     demoRole?: UserRole;
+    location?: { lat?: number; lng?: number; accuracy?: number } | null;
   };
 
   let userRow: Record<string, unknown> | undefined;
@@ -858,6 +1012,31 @@ app.post('/api/auth/login', (req, res) => {
   }
 
   const profile = mapUserRow(userRow);
+  const clientIp = extractClientIp(req);
+  const branding = getSchoolBranding();
+  if (profile.role === 'student') {
+    const geo = evaluateStudentGeofence(branding, clientIp, location);
+    if (!geo.allowed) {
+      res.status(403).json({ error: geo.reason || 'Akses dibatasi di luar area sekolah.' });
+      return;
+    }
+    if (geo.lat !== null && geo.lng !== null) {
+      recordAuditLog({
+        actorId: profile.id,
+        actorName: profile.name,
+        actorRole: 'student',
+        category: 'auth',
+        action: 'Login Siswa dengan Titik Lokasi',
+        targetLabel: profile.username,
+        details: {
+          ip: clientIp,
+          lat: geo.lat,
+          lng: geo.lng,
+          distanceM: geo.distanceM,
+        },
+      });
+    }
+  }
   const token = signSessionToken({
     userId: profile.id,
     role: profile.role,
@@ -4012,11 +4191,19 @@ app.post('/api/ai/suggest-essay-grade', requireAuth(['admin', 'teacher']), async
 // Exam Sessions & Proctoring
 // ========================
 app.post('/api/sessions/start', requireAuth(['student']), (req: AuthRequest, res) => {
-  const { examId, token, deviceInfo } = req.body as {
+  const { examId, token, deviceInfo, location } = req.body as {
     examId: string;
     token: string;
     deviceInfo?: string;
+    location?: { lat?: number; lng?: number; accuracy?: number } | null;
   };
+
+  const clientIp = extractClientIp(req);
+  const geo = evaluateStudentGeofence(getSchoolBranding(), clientIp, location);
+  if (!geo.allowed) {
+    res.status(403).json({ error: geo.reason || 'Akses ujian dibatasi di luar area sekolah.' });
+    return;
+  }
 
   const examRow = db.prepare('SELECT * FROM exams WHERE id = ?').get(examId) as
     | Record<string, unknown>
@@ -4098,17 +4285,33 @@ app.post('/api/sessions/start', requireAuth(['student']), (req: AuthRequest, res
     db.prepare(`
       UPDATE exam_sessions
       SET last_heartbeat_at = ?, device_info = ?, total_questions = ?,
+          client_ip = ?, location_lat = COALESCE(?, location_lat),
+          location_lng = COALESCE(?, location_lng),
+          location_accuracy = COALESCE(?, location_accuracy),
+          location_distance_m = COALESCE(?, location_distance_m),
           status = CASE WHEN status = 'ready' THEN 'in_progress' ELSE status END,
           started_at = COALESCE(started_at, ?)
       WHERE id = ?
-    `).run(now, String(deviceInfo || 'Web Browser'), questions.length, now, String(sessionRow.id));
+    `).run(
+      now,
+      String(deviceInfo || 'Web Browser'),
+      questions.length,
+      clientIp,
+      geo.lat,
+      geo.lng,
+      geo.accuracy,
+      geo.distanceM,
+      now,
+      String(sessionRow.id)
+    );
   } else {
     const sessionId = `ses-${crypto.randomUUID().slice(0, 8)}`;
     db.prepare(`
       INSERT INTO exam_sessions (
         id, exam_id, student_id, status, answered_count, total_questions, violations_count,
-        max_violations, integrity_score, device_info, last_heartbeat_at, started_at, last_ai_summary, sync_status
-      ) VALUES (?, ?, ?, 'in_progress', 0, ?, 0, ?, 100, ?, ?, ?, 'Kamera aktif, memulai sesi ujian', 'synced')
+        max_violations, integrity_score, device_info, client_ip, location_lat, location_lng,
+        location_accuracy, location_distance_m, last_heartbeat_at, started_at, last_ai_summary, sync_status
+      ) VALUES (?, ?, ?, 'in_progress', 0, ?, 0, ?, 100, ?, ?, ?, ?, ?, ?, ?, ?, 'Kamera aktif, memulai sesi ujian', 'synced')
     `).run(
       sessionId,
       examId,
@@ -4116,6 +4319,11 @@ app.post('/api/sessions/start', requireAuth(['student']), (req: AuthRequest, res
       questions.length,
       Number(examRow.max_violations || 3),
       String(deviceInfo || 'Web Browser'),
+      clientIp,
+      geo.lat,
+      geo.lng,
+      geo.accuracy,
+      geo.distanceM,
       now,
       now
     );
@@ -4826,6 +5034,7 @@ app.get('/api/sessions/monitor', requireAuth(['admin', 'teacher']), (req, res) =
   const sessionsQuery = `
     SELECT es.id, es.exam_id, es.student_id, es.status, es.answered_count, es.total_questions,
            es.violations_count, es.max_violations, es.integrity_score, es.device_info,
+           es.client_ip, es.location_lat, es.location_lng, es.location_accuracy, es.location_distance_m,
            es.last_heartbeat_at, es.started_at, es.submitted_at, es.locked_at,
            CASE WHEN es.status IN ('in_progress', 'locked') THEN es.last_snapshot ELSE NULL END AS last_snapshot,
            es.last_ai_summary, es.sync_status, es.extra_minutes, es.attempt_type,
@@ -4862,6 +5071,19 @@ app.get('/api/sessions/monitor', requireAuth(['admin', 'teacher']), (req, res) =
     maxViolations: Number(r.max_violations),
     integrityScore: Number(r.integrity_score),
     deviceInfo: String(r.device_info),
+    clientIp: r.client_ip ? String(r.client_ip) : '',
+    locationLat:
+      r.location_lat !== null && r.location_lat !== undefined ? Number(r.location_lat) : null,
+    locationLng:
+      r.location_lng !== null && r.location_lng !== undefined ? Number(r.location_lng) : null,
+    locationAccuracy:
+      r.location_accuracy !== null && r.location_accuracy !== undefined
+        ? Number(r.location_accuracy)
+        : null,
+    locationDistanceM:
+      r.location_distance_m !== null && r.location_distance_m !== undefined
+        ? Number(r.location_distance_m)
+        : null,
     lastHeartbeatAt: String(r.last_heartbeat_at),
     startedAt: r.started_at ? String(r.started_at) : null,
     submittedAt: r.submitted_at ? String(r.submitted_at) : null,

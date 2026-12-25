@@ -370,6 +370,21 @@ export function initializeDatabase(): void {
   if (!sessionCols.includes('lock_count')) {
     db.exec('ALTER TABLE exam_sessions ADD COLUMN lock_count INTEGER NOT NULL DEFAULT 0');
   }
+  if (!sessionCols.includes('client_ip')) {
+    db.exec("ALTER TABLE exam_sessions ADD COLUMN client_ip TEXT NOT NULL DEFAULT ''");
+  }
+  if (!sessionCols.includes('location_lat')) {
+    db.exec('ALTER TABLE exam_sessions ADD COLUMN location_lat REAL DEFAULT NULL');
+  }
+  if (!sessionCols.includes('location_lng')) {
+    db.exec('ALTER TABLE exam_sessions ADD COLUMN location_lng REAL DEFAULT NULL');
+  }
+  if (!sessionCols.includes('location_accuracy')) {
+    db.exec('ALTER TABLE exam_sessions ADD COLUMN location_accuracy INTEGER DEFAULT NULL');
+  }
+  if (!sessionCols.includes('location_distance_m')) {
+    db.exec('ALTER TABLE exam_sessions ADD COLUMN location_distance_m INTEGER DEFAULT NULL');
+  }
   db.exec(
     "UPDATE exam_sessions SET locked_at = last_heartbeat_at WHERE status = 'locked' AND (locked_at IS NULL OR locked_at = '')"
   );

@@ -3,6 +3,7 @@ import {
   Building2,
   CheckCircle2,
   Image as ImageIcon,
+  MapPin,
   Palette,
   RotateCcw,
   Save,
@@ -48,6 +49,40 @@ export const AdminBrandingSettings: React.FC<AdminBrandingSettingsProps> = ({
   const [adminNip, setAdminNip] = useState(currentUser.nisnOrNip);
   const [adminRoom, setAdminRoom] = useState(currentUser.room || 'Ruang Server Utama');
   const [savingAdmin, setSavingAdmin] = useState(false);
+  const [detectedClientIp, setDetectedClientIp] = useState<string>('');
+  const [locatingGps, setLocatingGps] = useState(false);
+
+  useEffect(() => {
+    void apiFetch<{ clientIp?: string }>('/api/branding')
+      .then((res) => {
+        if (res.clientIp) setDetectedClientIp(res.clientIp);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleUseCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      setErrorMsg('Browser tidak mendukung fitur GPS/Geolokasi.');
+      return;
+    }
+    setLocatingGps(true);
+    setErrorMsg(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setForm((prev) => ({
+          ...prev,
+          geofenceLat: Number(pos.coords.latitude.toFixed(6)),
+          geofenceLng: Number(pos.coords.longitude.toFixed(6)),
+        }));
+        setLocatingGps(false);
+      },
+      (err) => {
+        setLocatingGps(false);
+        setErrorMsg(`Gagal mengambil lokasi GPS: ${err.message}`);
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
 
   useEffect(() => {
     setForm(branding);
@@ -556,6 +591,168 @@ export const AdminBrandingSettings: React.FC<AdminBrandingSettingsProps> = ({
                         }`}
                       />
                     </button>
+                  </div>
+
+                  {/* Optional Geofence / School Area Radius */}
+                  <div className="mt-3 border-t border-slate-200 pt-3 space-y-3 text-xs">
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <MapPin className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                          <span className="font-semibold text-slate-900">
+                            Pembatasan Area Sekolah (Geofence / Radius — Opsional)
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              form.geofenceEnabled
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-slate-200 text-slate-600'
+                            }`}
+                          >
+                            {form.geofenceEnabled ? 'Aktif' : 'Nonaktif'}
+                          </span>
+                        </div>
+                        <p className="text-slate-600">
+                          Jika diaktifkan, siswa hanya dapat login dan mengikuti ujian dari dalam radius titik koordinat sekolah (atau dari IP Wi-Fi/LAN sekolah yang didaftarkan). Admin &amp; guru tetap bebas akses.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={Boolean(form.geofenceEnabled)}
+                        onClick={() => updateField('geofenceEnabled', !form.geofenceEnabled)}
+                        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                          form.geofenceEnabled ? 'bg-emerald-600' : 'bg-slate-300'
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow transition-transform ${
+                            form.geofenceEnabled ? 'translate-x-5.5' : 'translate-x-1'
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    <div className="rounded-lg border border-slate-200 bg-white p-3 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-[#0F294D]">
+                          Titik Koordinat Sekolah &amp; Radius
+                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={locatingGps}
+                            onClick={handleUseCurrentLocation}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[11px] font-semibold text-[#1D4ED8] hover:bg-blue-100 cursor-pointer disabled:opacity-50"
+                          >
+                            <MapPin className="h-3 w-3" />
+                            {locatingGps ? 'Mengambil GPS...' : 'Ambil Lokasi Saya Saat Ini'}
+                          </button>
+                          {typeof form.geofenceLat === 'number' &&
+                            typeof form.geofenceLng === 'number' && (
+                              <a
+                                href={`https://maps.google.com/?q=${form.geofenceLat},${form.geofenceLng}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="rounded-md border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                              >
+                                Cek di Maps ↗
+                              </a>
+                            )}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600">
+                            Latitude Sekolah
+                          </label>
+                          <input
+                            type="number"
+                            step="any"
+                            value={form.geofenceLat ?? ''}
+                            onChange={(e) =>
+                              updateField(
+                                'geofenceLat',
+                                e.target.value === '' ? null : Number(e.target.value)
+                              )
+                            }
+                            placeholder="-6.200000"
+                            className="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600">
+                            Longitude Sekolah
+                          </label>
+                          <input
+                            type="number"
+                            step="any"
+                            value={form.geofenceLng ?? ''}
+                            onChange={(e) =>
+                              updateField(
+                                'geofenceLng',
+                                e.target.value === '' ? null : Number(e.target.value)
+                              )
+                            }
+                            placeholder="106.816666"
+                            className="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600">
+                            Radius Maksimal (Meter)
+                          </label>
+                          <input
+                            type="number"
+                            min={20}
+                            max={50000}
+                            value={form.geofenceRadiusMeters ?? 200}
+                            onChange={(e) =>
+                              updateField(
+                                'geofenceRadiusMeters',
+                                Math.max(20, Math.min(50000, Number(e.target.value) || 200))
+                              )
+                            }
+                            placeholder="200"
+                            className="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono text-xs"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <label className="block text-[11px] font-semibold text-slate-600">
+                            Whitelist IP Publik / Prefix LAN Sekolah (Opsional, untuk PC Lab tanpa GPS)
+                          </label>
+                          {detectedClientIp && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const cur = String(form.geofenceAllowedIps || '').trim();
+                                const parts = cur ? cur.split(/[\s,;]+/).filter(Boolean) : [];
+                                if (!parts.includes(detectedClientIp)) {
+                                  updateField(
+                                    'geofenceAllowedIps',
+                                    [...parts, detectedClientIp].join(', ')
+                                  );
+                                }
+                              }}
+                              className="text-[11px] font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
+                            >
+                              + Tambah IP Anda ({detectedClientIp})
+                            </button>
+                          )}
+                        </div>
+                        <input
+                          type="text"
+                          value={form.geofenceAllowedIps || ''}
+                          onChange={(e) => updateField('geofenceAllowedIps', e.target.value)}
+                          placeholder="Contoh: 103.123.45.67, 192.168.1."
+                          className="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono text-xs"
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>

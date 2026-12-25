@@ -880,7 +880,11 @@ export default function App() {
           </div>
         </header>
 
-        <main className="mx-auto w-full min-w-0 max-w-[1320px] flex-1 p-3.5 sm:p-6 lg:p-8">
+        <main
+          className={`mx-auto w-full min-w-0 flex-1 p-3.5 sm:p-6 lg:p-8 ${
+            activeNav === 'monitor' ? 'max-w-[1720px]' : 'max-w-[1320px]'
+          }`}
+        >
           <ChunkErrorBoundary>
             <Suspense
               fallback={

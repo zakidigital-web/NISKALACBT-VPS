@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { apiFetch, setAuthToken } from '../lib/apiClient';
 import { requestCameraStream } from '../lib/cameraHelper';
+import { tryGetBrowserGeolocation } from '../lib/geoHelper';
 import { DEFAULT_SCHOOL_BRANDING, getBrandingBackgroundStyle } from '../lib/brandingDefaults';
 import { PWAInstallButton } from './PWAInstallButton';
 import { CbtStepByStepGuide } from './CbtStepByStepGuide';
@@ -72,9 +73,10 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
     setError(null);
     setLoading(true);
     try {
+      const location = await tryGetBrowserGeolocation(branding.geofenceEnabled ? 6000 : 2000);
       const res = await apiFetch<{ token: string; user: UserProfile }>('/api/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ qrCodeToken: clean }),
+        body: JSON.stringify({ qrCodeToken: clean, location }),
       });
       setAuthToken(res.token);
       onLoginSuccess(res.token, res.user);
@@ -194,10 +196,11 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
     setError(null);
     setLoading(true);
     try {
+      const location = await tryGetBrowserGeolocation(branding.geofenceEnabled ? 6000 : 2000);
       const body =
         mode === 'qr'
-          ? { qrCodeToken: qrCodeToken.trim() }
-          : { username: username.trim(), password };
+          ? { qrCodeToken: qrCodeToken.trim(), location }
+          : { username: username.trim(), password, location };
       const res = await apiFetch<{ token: string; user: UserProfile }>('/api/auth/login', {
         method: 'POST',
         body: JSON.stringify(body),
@@ -215,9 +218,13 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
     setError(null);
     setLoading(true);
     try {
+      const location =
+        demoRole === 'student'
+          ? await tryGetBrowserGeolocation(branding.geofenceEnabled ? 6000 : 2000)
+          : null;
       const res = await apiFetch<{ token: string; user: UserProfile }>('/api/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ demoRole }),
+        body: JSON.stringify({ demoRole, location }),
       });
       setAuthToken(res.token);
       onLoginSuccess(res.token, res.user);

@@ -8,6 +8,7 @@ import {
   KeyRound,
   Laptop,
   LockOpen,
+  MapPin,
   MessageSquareWarning,
   RefreshCw,
   Search,
@@ -88,6 +89,9 @@ export const AdminCloudMonitor: React.FC<AdminCloudMonitorProps> = ({
   const [customAutoUnlockInput, setCustomAutoUnlockInput] = useState<string>('5');
   const [logFilter, setLogFilter] = useState<'all' | 'anticheat' | 'critical'>('all');
   const [showMonitorSettings, setShowMonitorSettings] = useState(false);
+  const [showIncidentPanel, setShowIncidentPanel] = useState(true);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<25 | 50 | 100>(25);
   const [savingAutoUnlock, setSavingAutoUnlock] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -252,7 +256,9 @@ export const AdminCloudMonitor: React.FC<AdminCloudMonitorProps> = ({
         (s.studentNisn || '').toLowerCase().includes(q) ||
         (s.studentClass || '').toLowerCase().includes(q) ||
         (s.studentRoom || '').toLowerCase().includes(q) ||
-        (s.examSubject || '').toLowerCase().includes(q);
+        (s.examSubject || '').toLowerCase().includes(q) ||
+        (s.deviceInfo || '').toLowerCase().includes(q) ||
+        (s.clientIp || '').toLowerCase().includes(q);
       if (!matchesSearch) return false;
       if (statusFilter === 'in_progress') return s.status === 'in_progress' || s.status === 'ready';
       if (statusFilter === 'locked') return s.status === 'locked';
@@ -260,6 +266,17 @@ export const AdminCloudMonitor: React.FC<AdminCloudMonitorProps> = ({
       return true;
     });
   }, [sessions, search, statusFilter]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, statusFilter, gradeFilter, selectedExamId, pageSize]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredSessions.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paginatedSessions = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredSessions.slice(start, start + pageSize);
+  }, [filteredSessions, safePage, pageSize]);
 
   const visibleLockedIds = useMemo(
     () => filteredSessions.filter((s) => s.status === 'locked').map((s) => s.id),
@@ -617,6 +634,19 @@ export const AdminCloudMonitor: React.FC<AdminCloudMonitorProps> = ({
             </button>
             <button
               type="button"
+              onClick={() => setShowIncidentPanel((v) => !v)}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 min-h-[38px] text-xs font-semibold whitespace-nowrap cursor-pointer ${
+                showIncidentPanel
+                  ? 'border-amber-300 bg-amber-50 text-amber-900'
+                  : 'border-slate-200 bg-white text-[#0F294D] hover:bg-slate-50'
+              }`}
+              title="Tampilkan / sembunyikan panel log pelanggaran agar tabel lebih lebar"
+            >
+              <ShieldAlert className="h-3.5 w-3.5" />
+              Log ({logs.length})
+            </button>
+            <button
+              type="button"
               onClick={() => setShowMonitorSettings((v) => !v)}
               className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 min-h-[38px] text-xs font-semibold whitespace-nowrap cursor-pointer ${
                 showMonitorSettings
@@ -954,7 +984,7 @@ export const AdminCloudMonitor: React.FC<AdminCloudMonitorProps> = ({
 
       {/* Main Split: Live Student Grid + AI Proctoring Incident Stream */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 sm:gap-6">
-        <div className="xl:col-span-8 space-y-4 min-w-0">
+        <div className={`${showIncidentPanel ? 'xl:col-span-9' : 'xl:col-span-12'} space-y-4 min-w-0`}>
           {/* Search & Cross-Grade Filter Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="relative flex-1 sm:max-w-sm">
@@ -1114,7 +1144,7 @@ export const AdminCloudMonitor: React.FC<AdminCloudMonitorProps> = ({
             <>
               {/* MOBILE & TABLET RESPONSIVE CARD VIEW (< lg) */}
               <div className="lg:hidden space-y-3">
-                {filteredSessions.map((ses) => {
+                {paginatedSessions.map((ses) => {
                   const isLocked = ses.status === 'locked';
                   const checked = selectedLockedIds.includes(ses.id);
                   const countdown = getAutoUnlockCountdown(ses);
@@ -1154,10 +1184,39 @@ export const AdminCloudMonitor: React.FC<AdminCloudMonitorProps> = ({
                               {ses.examGradeLevel ? `${ses.examGradeLevel} · ` : ''}
                               {ses.examSubject}
                             </p>
-                            <p className="mt-0.5 text-[11px] text-slate-500 inline-flex items-center gap-1 truncate max-w-full">
-                              <Laptop className="h-3 w-3 text-slate-400 shrink-0" />
-                              <span className="truncate">{ses.deviceInfo || 'Perangkat Web'}</span>
-                            </p>
+                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
+                              <span className="inline-flex items-center gap-1">
+                                <Laptop className="h-3 w-3 text-slate-400 shrink-0" />
+                                <span className="truncate">{ses.deviceInfo || 'Perangkat Web'}</span>
+                              </span>
+                              {ses.clientIp && (
+                                <span className="font-mono text-[10px] text-slate-400">
+                                  ({ses.clientIp})
+                                </span>
+                              )}
+                            </div>
+                            {typeof ses.locationLat === 'number' && typeof ses.locationLng === 'number' ? (
+                              <a
+                                href={`https://maps.google.com/?q=${ses.locationLat},${ses.locationLng}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-[#15803D] hover:underline"
+                              >
+                                <MapPin className="h-3 w-3 shrink-0" />
+                                <span className="font-mono">
+                                  {ses.locationLat.toFixed(4)}, {ses.locationLng.toFixed(4)}
+                                </span>
+                                {typeof ses.locationDistanceM === 'number' && (
+                                  <span>({ses.locationDistanceM} m)</span>
+                                )}
+                                <span>· Maps ↗</span>
+                              </a>
+                            ) : (
+                              <p className="mt-0.5 text-[10px] text-slate-400 inline-flex items-center gap-1">
+                                <MapPin className="h-3 w-3" />
+                                Koordinat GPS tidak tersedia
+                              </p>
+                            )}
                           </div>
                         </div>
 
@@ -1328,6 +1387,7 @@ export const AdminCloudMonitor: React.FC<AdminCloudMonitorProps> = ({
                         </button>
                       </th>
                       <th className="px-3 py-3">Peserta & Ruang</th>
+                      <th className="px-3 py-3">Perangkat, Browser & Lokasi</th>
                       <th className="px-3 py-3">Status</th>
                       <th className="px-3 py-3 text-right">Progres</th>
                       <th className="px-3 py-3 text-right">Pelanggaran</th>
@@ -1336,7 +1396,7 @@ export const AdminCloudMonitor: React.FC<AdminCloudMonitorProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {filteredSessions.map((ses) => {
+                    {paginatedSessions.map((ses) => {
                       const isLocked = ses.status === 'locked';
                       const checked = selectedLockedIds.includes(ses.id);
                       const countdown = getAutoUnlockCountdown(ses);
@@ -1387,6 +1447,44 @@ export const AdminCloudMonitor: React.FC<AdminCloudMonitorProps> = ({
                               <p className="mt-1 text-xs text-slate-600 max-w-xs truncate">
                                 AI: {ses.lastAiSummary}
                               </p>
+                            )}
+                          </td>
+                          <td className="px-3 py-3.5 text-xs">
+                            <div className="flex items-center gap-1.5 font-medium text-slate-800">
+                              <Laptop className="h-3.5 w-3.5 text-[#1D4ED8] shrink-0" />
+                              <span className="truncate max-w-[190px]">
+                                {ses.deviceInfo || 'Perangkat Web'}
+                              </span>
+                            </div>
+                            {ses.clientIp && (
+                              <p className="mt-0.5 font-mono text-[10px] text-slate-400">
+                                IP: {ses.clientIp}
+                              </p>
+                            )}
+                            {typeof ses.locationLat === 'number' && typeof ses.locationLng === 'number' ? (
+                              <a
+                                href={`https://maps.google.com/?q=${ses.locationLat},${ses.locationLng}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[#15803D] hover:underline"
+                                title="Buka titik koordinat di Google Maps"
+                              >
+                                <MapPin className="h-3 w-3 shrink-0" />
+                                <span className="font-mono">
+                                  {ses.locationLat.toFixed(4)}, {ses.locationLng.toFixed(4)}
+                                </span>
+                                {typeof ses.locationDistanceM === 'number' && (
+                                  <span className="font-normal text-slate-600">
+                                    ({ses.locationDistanceM} m)
+                                  </span>
+                                )}
+                                <span>↗</span>
+                              </a>
+                            ) : (
+                              <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] text-slate-400">
+                                <MapPin className="h-3 w-3" />
+                                GPS nonaktif
+                              </span>
                             )}
                           </td>
                           <td className="px-3 py-3.5 text-xs font-semibold">
@@ -1527,12 +1625,64 @@ export const AdminCloudMonitor: React.FC<AdminCloudMonitorProps> = ({
                   </tbody>
                 </table>
               </div>
+
+              {/* Pagination Controls for High-Concurrency Exams */}
+              {filteredSessions.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600">
+                  <div className="flex items-center gap-2">
+                    <span>
+                      Menampilkan{' '}
+                      <strong className="font-mono text-slate-900">
+                        {(safePage - 1) * pageSize + 1}–
+                        {Math.min(safePage * pageSize, filteredSessions.length)}
+                      </strong>{' '}
+                      dari{' '}
+                      <strong className="font-mono text-slate-900">{filteredSessions.length}</strong>{' '}
+                      peserta
+                    </span>
+                    <select
+                      value={pageSize}
+                      onChange={(e) => setPageSize(Number(e.target.value) as 25 | 50 | 100)}
+                      aria-label="Jumlah baris per halaman"
+                      className="rounded border border-slate-200 bg-white px-2 py-1 font-mono text-xs"
+                    >
+                      <option value={25}>25 / hal</option>
+                      <option value={50}>50 / hal</option>
+                      <option value={100}>100 / hal</option>
+                    </select>
+                  </div>
+                  {totalPages > 1 && (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={safePage <= 1}
+                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                        className="rounded border border-slate-200 px-2.5 py-1 font-semibold hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                      >
+                        Sebelumnya
+                      </button>
+                      <span className="font-mono px-2">
+                        {safePage}/{totalPages}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={safePage >= totalPages}
+                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                        className="rounded border border-slate-200 px-2.5 py-1 font-semibold hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                      >
+                        Berikutnya
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </>
           )}
         </div>
 
         {/* Right: Chronological AI Proctoring & Anti-Cheat Incident Feed */}
-        <aside className="xl:col-span-4 min-w-0">
+        {showIncidentPanel && (
+        <aside className="xl:col-span-3 min-w-0">
           <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-sm font-bold text-slate-900">Log Pelanggaran &amp; Proktoring</h3>
@@ -1625,6 +1775,7 @@ export const AdminCloudMonitor: React.FC<AdminCloudMonitorProps> = ({
             </div>
           </div>
         </aside>
+        )}
       </div>
 
       {/* Warn Student Modal */}

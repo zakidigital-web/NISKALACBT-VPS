@@ -4,6 +4,18 @@ Seluruh catatan pembaruan fitur, optimasi, dan perbaikan bug pada **Niskala CBT 
 
 ---
 
+## [2026-12-26] — Geofencing Area Sekolah (Opsional) & Pemantauan Live Lebih Lebar/Detil
+
+### Fitur Baru
+- **Pembatasan Area Sekolah / Geofence (Opsional)**:
+  - Menambahkan pengaturan **Geofence / Radius Sekolah** di **Identitas & White Label** (`AdminBrandingSettings.tsx`): sakelar aktif/nonaktif, input titik koordinat sekolah + tombol **Ambil Lokasi Saya Saat Ini**, radius maksimal (meter), serta **Whitelist IP Publik / Prefix LAN Sekolah** agar PC lab tanpa GPS tetap dapat mengakses.
+  - Saat diaktifkan, siswa di luar radius (atau tanpa izin GPS & di luar whitelist IP) ditolak pada `POST /api/auth/login` dan `POST /api/sessions/start`, sementara admin & guru tetap bebas mengakses.
+- **Pemantauan Live Lebih Lebar, Paginasi & Detil Lokasi/Perangkat**:
+  - Melebarkan area kerja **Pemantauan Live** (`max-w-[1720px]`), menambahkan tombol buka/tutup **Log Insiden**, dan menambahkan **paginasi (`25 / 50 / 100` per halaman)** untuk kelancaran ujian serentak berskala besar.
+  - Menampilkan kolom **Perangkat, Browser & Lokasi** (`deviceInfo`, IP klien, titik koordinat `lat, lng`, jarak dari sekolah, dan tautan langsung **Google Maps ↗**).
+
+---
+
 ## [2026-12-23] — Optimasi VPS, Self-Update GitHub, Export Gambar Word & Info Perangkat
 
 ### Fitur Baru
