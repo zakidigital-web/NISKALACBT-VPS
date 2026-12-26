@@ -6,6 +6,8 @@ import {
   BookMarked,
   Building2,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Cpu,
   DatabaseBackup,
   FileText,
@@ -15,6 +17,8 @@ import {
   LogOut,
   Menu,
   MonitorCheck,
+  PanelLeftClose,
+  PanelLeftOpen,
   QrCode,
   ShieldCheck,
   Trophy,
@@ -165,6 +169,33 @@ export default function App() {
   const [activeNav, setActiveNav] = useState<NavSection>('orchestrator');
   const [preselectedBankId, setPreselectedBankId] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarMinimized, setSidebarMinimized] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('niskala_sidebar_minimized') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+
+  const toggleSidebarMinimized = () => {
+    setSidebarMinimized((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('niskala_sidebar_minimized', next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const toggleNavGroup = (groupLabel: string) => {
+    setCollapsedGroups((prev) => ({
+      ...prev,
+      [groupLabel]: !prev[groupLabel],
+    }));
+  };
 
   // Active Student Exam session
   const [activeExamBundle, setActiveExamBundle] = useState<{
@@ -614,6 +645,11 @@ export default function App() {
         { id: 'orchestrator', label: '2. Manajemen Ujian', icon: Layers, roles: ['admin', 'teacher'] },
         { id: 'monitor', label: '3. Pemantauan Live', icon: MonitorCheck, roles: ['admin', 'teacher'] },
         { id: 'analytics', label: '4. Nilai & Koreksi', icon: BarChart3, roles: ['admin', 'teacher'] },
+      ],
+    },
+    {
+      groupLabel: 'Papan Peringkat',
+      items: [
         { id: 'leaderboard', label: 'Papan Peringkat', icon: Trophy, roles: ['admin', 'teacher'] },
       ],
     },
@@ -687,77 +723,125 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex overflow-x-hidden" style={getBrandingBackgroundStyle(branding)}>
-      {/* Desktop Fixed Sidebar (256px) */}
-      <aside className="no-print hidden lg:flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white">
-        <div className="flex items-center gap-2.5 border-b border-slate-200 px-5 py-4">
-          <div
-            className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg text-white"
-            style={!branding.schoolLogoUrl ? { backgroundColor: branding.primaryColor } : undefined}
-          >
-            {branding.schoolLogoUrl ? (
-              <img
-                src={branding.schoolLogoUrl}
-                alt={`Logo ${branding.schoolName}`}
-                referrerPolicy="no-referrer"
-                className="h-full w-full object-contain"
-              />
-            ) : (
-              <ShieldCheck className="h-4.5 w-4.5" />
-            )}
-          </div>
-          <div className="min-w-0 leading-tight">
-            <span
-              className="block font-display text-sm font-bold tracking-tight truncate"
-              style={{ color: branding.primaryColor }}
+      {/* Desktop Collapsible Sidebar (256px <-> 72px) */}
+      <aside
+        className={`no-print hidden lg:flex shrink-0 flex-col border-r border-slate-200 bg-white transition-all duration-200 ${
+          sidebarMinimized ? 'w-[72px]' : 'w-64'
+        }`}
+      >
+        <div
+          className={`flex items-center border-b border-slate-200 py-4 ${
+            sidebarMinimized ? 'justify-center px-2 flex-col gap-2' : 'justify-between gap-2 px-4'
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div
+              className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg text-white"
+              style={!branding.schoolLogoUrl ? { backgroundColor: branding.primaryColor } : undefined}
             >
-              {branding.appName}
-            </span>
-            <span className="block text-[10px] text-slate-500 truncate">
-              {branding.schoolName}
-            </span>
-          </div>
-        </div>
-
-        <nav className="flex-1 p-3 space-y-4 overflow-y-auto">
-          {allowedGroups.map((group) => (
-            <div key={group.groupLabel} className="space-y-1">
-              <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                {group.groupLabel}
-              </p>
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                const active = activeNav === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setActiveNav(item.id)}
-                    className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-[#0F294D] text-white'
-                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span className="truncate">{item.label}</span>
-                  </button>
-                );
-              })}
+              {branding.schoolLogoUrl ? (
+                <img
+                  src={branding.schoolLogoUrl}
+                  alt={`Logo ${branding.schoolName}`}
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full object-contain"
+                />
+              ) : (
+                <ShieldCheck className="h-4.5 w-4.5" />
+              )}
             </div>
-          ))}
-        </nav>
-
-        <div className="border-t border-slate-200 p-4 space-y-2.5">
-          <div>
-            <p className="text-xs font-bold text-slate-900 truncate">{user.name}</p>
-            <p className="text-[11px] text-slate-500 truncate">
-              {user.role === 'admin'
-                ? 'Admin & Proktor Utama'
-                : `Guru ${user.subject || 'Mata Pelajaran'}`}
-            </p>
+            {!sidebarMinimized && (
+              <div className="min-w-0 leading-tight">
+                <span
+                  className="block font-display text-sm font-bold tracking-tight truncate"
+                  style={{ color: branding.primaryColor }}
+                >
+                  {branding.appName}
+                </span>
+                <span className="block text-[10px] text-slate-500 truncate">
+                  {branding.schoolName}
+                </span>
+              </div>
+            )}
           </div>
           <button
             type="button"
+            onClick={toggleSidebarMinimized}
+            title={sidebarMinimized ? 'Perluas Sidebar' : 'Minimize Sidebar ke Ikon'}
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 cursor-pointer shrink-0"
+          >
+            {sidebarMinimized ? (
+              <PanelLeftOpen className="h-4 w-4" />
+            ) : (
+              <PanelLeftClose className="h-4 w-4" />
+            )}
+          </button>
+        </div>
+
+        <nav className={`flex-1 overflow-y-auto ${sidebarMinimized ? 'p-2 space-y-2' : 'p-3 space-y-3'}`}>
+          {allowedGroups.map((group) => {
+            const isCollapsed = !sidebarMinimized && Boolean(collapsedGroups[group.groupLabel]);
+            return (
+              <div
+                key={group.groupLabel}
+                className={sidebarMinimized ? 'space-y-1 border-b border-slate-100 pb-2 last:border-b-0' : 'space-y-1'}
+              >
+                {!sidebarMinimized && (
+                  <button
+                    type="button"
+                    onClick={() => toggleNavGroup(group.groupLabel)}
+                    className="flex w-full items-center justify-between px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
+                    <span className="truncate">{group.groupLabel}</span>
+                    {isCollapsed ? (
+                      <ChevronRight className="h-3 w-3 shrink-0" />
+                    ) : (
+                      <ChevronDown className="h-3 w-3 shrink-0" />
+                    )}
+                  </button>
+                )}
+                {!isCollapsed &&
+                  group.items.map((item) => {
+                    const Icon = item.icon;
+                    const active = activeNav === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        title={sidebarMinimized ? item.label : undefined}
+                        onClick={() => setActiveNav(item.id)}
+                        className={`flex w-full items-center rounded-lg py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                          sidebarMinimized ? 'justify-center px-2' : 'gap-2.5 px-3 text-left'
+                        } ${
+                          active
+                            ? 'bg-[#0F294D] text-white'
+                            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4 shrink-0" />
+                        {!sidebarMinimized && <span className="truncate">{item.label}</span>}
+                      </button>
+                    );
+                  })}
+              </div>
+            );
+          })}
+        </nav>
+
+        <div className={`border-t border-slate-200 space-y-2 ${sidebarMinimized ? 'p-2' : 'p-4'}`}>
+          {!sidebarMinimized && (
+            <div>
+              <p className="text-xs font-bold text-slate-900 truncate">{user.name}</p>
+              <p className="text-[11px] text-slate-500 truncate">
+                {user.role === 'admin'
+                  ? 'Admin & Proktor Utama'
+                  : `Guru ${user.subject || 'Mata Pelajaran'}`}
+              </p>
+            </div>
+          )}
+          <button
+            type="button"
+            title="Panduan CBT"
             onClick={() => setActiveNav('guide')}
             className={`flex w-full items-center justify-center gap-2 rounded-lg border py-2 text-xs font-semibold cursor-pointer ${
               activeNav === 'guide'
@@ -765,16 +849,17 @@ export default function App() {
                 : 'border-slate-200 text-[#0F294D] hover:bg-slate-50'
             }`}
           >
-            <BookMarked className="h-3.5 w-3.5" />
-            Panduan CBT
+            <BookMarked className="h-3.5 w-3.5 shrink-0" />
+            {!sidebarMinimized && <span>Panduan CBT</span>}
           </button>
           <button
             type="button"
+            title="Keluar Akun"
             onClick={handleLogout}
             className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
           >
-            <LogOut className="h-3.5 w-3.5" />
-            Keluar Akun
+            <LogOut className="h-3.5 w-3.5 shrink-0" />
+            {!sidebarMinimized && <span>Keluar Akun</span>}
           </button>
         </div>
       </aside>
@@ -925,7 +1010,7 @@ export default function App() {
 
         <main
           className={`mx-auto w-full min-w-0 flex-1 p-3.5 sm:p-6 lg:p-8 ${
-            activeNav === 'monitor' ? 'max-w-[1720px]' : 'max-w-[1320px]'
+            activeNav === 'monitor' || sidebarMinimized ? 'max-w-[1720px]' : 'max-w-[1320px]'
           }`}
         >
           <ChunkErrorBoundary>

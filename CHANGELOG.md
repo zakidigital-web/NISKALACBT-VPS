@@ -4,6 +4,18 @@ Seluruh catatan pembaruan fitur, optimasi, dan perbaikan bug pada **Niskala CBT 
 
 ---
 
+## [v1.1.0] - [2026-12-26] — Sidebar Collapsible & Minimize Ikon + Pemisahan Menu Papan Peringkat + Laporan Kehadiran
+
+### Fitur Baru
+- **Pemisahan Menu Papan Peringkat**: Memisahkan menu **Papan Peringkat** (`LeaderboardPage.tsx`) dari grup *Pelaksanaan Ujian* menjadi grup menu mandiri di sidebar (`App.tsx`).
+- **Sidebar Collapsible & Mode Ikon Minimalis**:
+  - Setiap grup menu di panel kiri kini dapat di-*collapse/expand* (`ChevronDown`/`ChevronRight`).
+  - Menambahkan tombol **Minimize Sidebar ke Ikon** (`w-[72px]`) pada panel kiri sehingga panel utama kanan menjadi jauh lebih lega (hingga `1720px`).
+- **Laporan Siswa Mengerjakan vs Tidak Mengerjakan**:
+  - Menambahkan tab **Mengerjakan vs Tidak** di **4. Nilai & Koreksi** (`TeacherAnalyticsAndGrading.tsx`), sheet **`Kehadiran & Pengerjaan`** di ekspor Excel, serta tabel **`Peserta Tidak / Belum Mengerjakan`** di ekspor PDF (`exportReports.ts`).
+
+---
+
 ## [v1.0.0] - [2026-12-26] — Rilis Awal Resmi (Baseline v1.0)
 
 Menetapkan rilis stabil perdana **Niskala CBT v1.0.0** sebagai versi dasar resmi untuk pengembangan dan pembaruan selanjutnya, mencakup:
