@@ -629,6 +629,19 @@ export interface BackupOverview {
   hasPreRestoreSafetySnapshot: boolean;
 }
 
+export interface ExamBrowserConfig {
+  enabled: boolean;
+  serverUrl: string;
+  kioskPin: string;
+  blockScreenshot: boolean;
+  lockTaskMode: boolean;
+  blockStatusBar: boolean;
+  requireExamBrowser: boolean;
+  androidApkUrl: string;
+  windowsExeUrl: string;
+  updatedAt?: string;
+}
+
 export interface BackupValidationPreview {
   valid: boolean;
   schemaVersion: number;

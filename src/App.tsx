@@ -21,6 +21,7 @@ import {
   PanelLeftOpen,
   QrCode,
   ShieldCheck,
+  Smartphone,
   Trophy,
   UserCog,
   Users,
@@ -86,6 +87,10 @@ const AdminBackupAuditCenter = lazyWithRetry(
   () => import('./components/AdminBackupAuditCenter'),
   'AdminBackupAuditCenter'
 );
+const AdminExamBrowserCenter = lazyWithRetry(
+  () => import('./components/AdminExamBrowserCenter'),
+  'AdminExamBrowserCenter'
+);
 const AdminSimulationCenter = lazyWithRetry(
   () => import('./components/AdminSimulationCenter'),
   'AdminSimulationCenter'
@@ -119,6 +124,7 @@ type NavSection =
   | 'documents'
   | 'archive'
   | 'ai_integration'
+  | 'exambrowser'
   | 'backup_audit'
   | 'guide';
 
@@ -673,6 +679,7 @@ export default function App() {
         },
         { id: 'branding', label: 'Identitas & White Label', icon: Building2, roles: ['admin'] },
         { id: 'ai_integration', label: 'API Google & AI', icon: Cpu, roles: ['admin'] },
+        { id: 'exambrowser', label: 'Exam Browser & Kiosk', icon: Smartphone, roles: ['admin'] },
         { id: 'backup_audit', label: 'Backup, Audit & Reset DB', icon: DatabaseBackup, roles: ['admin'] },
       ],
     },
@@ -1200,6 +1207,10 @@ export default function App() {
           )}
 
           {activeNav === 'ai_integration' && user.role === 'admin' && <AdminAiIntegration />}
+
+          {activeNav === 'exambrowser' && user.role === 'admin' && (
+            <AdminExamBrowserCenter branding={branding} />
+          )}
 
           {activeNav === 'guide' && (
             <CbtStepByStepGuide

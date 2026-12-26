@@ -1,0 +1,24 @@
+{
+  "name": "niskala-exambrowser-desktop",
+  "version": "1.5.0",
+  "description": "Niskala CBT Desktop Kiosk Exam Browser (Windows/Linux/macOS)",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "id.web.zakidigital.niskalacbt.exambrowser",
+    "productName": "Niskala Exam Browser",
+    "win": {
+      "target": ["nsis", "portable"]
+    },
+    "linux": {
+      "target": ["AppImage", "deb"]
+    }
+  }
+}

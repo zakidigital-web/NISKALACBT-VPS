@@ -12,6 +12,8 @@ Seluruh catatan pembaruan fitur, optimasi, dan perbaikan bug pada **Niskala CBT 
 - **Pengaturan Peserta & Kelas Fleksibel (`AdminAcademicSetup.tsx`)**:
   - Menambahkan tombol **Preset Cepat Jenjang** (`SD (6-A)`, `Tryout SD`, `SMP (VII-A)`, `SMA/SMK (X-A)`, `Kuliah (MHS-S1)`) saat menambah peserta, serta input kelas/prodi bebas dengan `datalist` saran kelas terdaftar.
   - Memperbarui dropdown jenjang di manajemen kelas, bank soal (`TeacherQuestionBank.tsx`), dan penjadwalan ujian (`AdminCrossGradeOrchestrator.tsx`) dengan pengelompokan **SD/MI, SMP/MTs, SMA/SMK/MA, dan Kuliah/Umum**.
+- **Distribusi & Konfigurasi Exam Browser Kiosk (Opsi 1 — Ringan di VPS)**:
+  - Menambahkan menu Admin **Exam Browser & Kiosk** (`AdminExamBrowserCenter.tsx`), API konfigurasi `/api/exambrowser/config` & `/api/exambrowser/config.niskala`, QR Code koneksi instan, serta template starter prebuilt di folder `exam-browser/` (Electron Desktop & Android Kotlin `MainActivity.kt` dengan `FLAG_SECURE` + Lock Task).
 
 ---
 

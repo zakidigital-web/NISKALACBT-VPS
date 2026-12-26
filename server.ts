@@ -918,6 +918,165 @@ app.put('/api/branding', requireAuth(['admin']), (req: AuthRequest, res) => {
   res.json({ branding: resolved });
 });
 
+const EXAMBROWSER_CONFIG_KEY = 'exambrowser_config';
+
+function getExamBrowserConfig(fallbackOrigin = ''): {
+  enabled: boolean;
+  serverUrl: string;
+  kioskPin: string;
+  blockScreenshot: boolean;
+  lockTaskMode: boolean;
+  blockStatusBar: boolean;
+  requireExamBrowser: boolean;
+  androidApkUrl: string;
+  windowsExeUrl: string;
+  updatedAt: string;
+} {
+  let saved: Record<string, unknown> = {};
+  try {
+    const row = db
+      .prepare('SELECT value FROM system_config WHERE key = ?')
+      .get(EXAMBROWSER_CONFIG_KEY) as { value?: string } | undefined;
+    if (row?.value) {
+      saved = JSON.parse(row.value) as Record<string, unknown>;
+    }
+  } catch {
+    saved = {};
+  }
+  return {
+    enabled: typeof saved.enabled === 'boolean' ? saved.enabled : true,
+    serverUrl:
+      typeof saved.serverUrl === 'string' && saved.serverUrl.trim()
+        ? saved.serverUrl.trim()
+        : fallbackOrigin,
+    kioskPin:
+      typeof saved.kioskPin === 'string' && saved.kioskPin.trim()
+        ? saved.kioskPin.trim()
+        : '202699',
+    blockScreenshot:
+      typeof saved.blockScreenshot === 'boolean' ? saved.blockScreenshot : true,
+    lockTaskMode: typeof saved.lockTaskMode === 'boolean' ? saved.lockTaskMode : true,
+    blockStatusBar:
+      typeof saved.blockStatusBar === 'boolean' ? saved.blockStatusBar : true,
+    requireExamBrowser:
+      typeof saved.requireExamBrowser === 'boolean' ? saved.requireExamBrowser : false,
+    androidApkUrl:
+      typeof saved.androidApkUrl === 'string' ? saved.androidApkUrl.trim() : '',
+    windowsExeUrl:
+      typeof saved.windowsExeUrl === 'string' ? saved.windowsExeUrl.trim() : '',
+    updatedAt:
+      typeof saved.updatedAt === 'string' ? saved.updatedAt : new Date().toISOString(),
+  };
+}
+
+app.get('/api/exambrowser/config', (req, res) => {
+  const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'http').split(',')[0].trim();
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '');
+  const origin = host ? `${proto}://${host}` : '';
+  const cfg = getExamBrowserConfig(origin);
+  const branding = getSchoolBranding();
+  res.json({
+    config: {
+      ...cfg,
+      kioskPin: '******',
+    },
+    schoolName: branding.schoolName,
+    appName: branding.appName,
+  });
+});
+
+app.get('/api/admin/exambrowser/config', requireAuth(['admin']), (req, res) => {
+  const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'http').split(',')[0].trim();
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '');
+  const origin = host ? `${proto}://${host}` : '';
+  res.json({ config: getExamBrowserConfig(origin) });
+});
+
+app.put('/api/admin/exambrowser/config', requireAuth(['admin']), (req: AuthRequest, res) => {
+  const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'http').split(',')[0].trim();
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '');
+  const origin = host ? `${proto}://${host}` : '';
+  const current = getExamBrowserConfig(origin);
+  const body = (req.body || {}) as Record<string, unknown>;
+  const next = {
+    enabled: typeof body.enabled === 'boolean' ? body.enabled : current.enabled,
+    serverUrl:
+      typeof body.serverUrl === 'string'
+        ? body.serverUrl.trim().replace(/\/+$/, '') || origin
+        : current.serverUrl,
+    kioskPin:
+      typeof body.kioskPin === 'string' && body.kioskPin.trim()
+        ? body.kioskPin.trim().slice(0, 12)
+        : current.kioskPin,
+    blockScreenshot:
+      typeof body.blockScreenshot === 'boolean'
+        ? body.blockScreenshot
+        : current.blockScreenshot,
+    lockTaskMode:
+      typeof body.lockTaskMode === 'boolean' ? body.lockTaskMode : current.lockTaskMode,
+    blockStatusBar:
+      typeof body.blockStatusBar === 'boolean' ? body.blockStatusBar : current.blockStatusBar,
+    requireExamBrowser:
+      typeof body.requireExamBrowser === 'boolean'
+        ? body.requireExamBrowser
+        : current.requireExamBrowser,
+    androidApkUrl:
+      typeof body.androidApkUrl === 'string'
+        ? body.androidApkUrl.trim().slice(0, 500)
+        : current.androidApkUrl,
+    windowsExeUrl:
+      typeof body.windowsExeUrl === 'string'
+        ? body.windowsExeUrl.trim().slice(0, 500)
+        : current.windowsExeUrl,
+    updatedAt: new Date().toISOString(),
+  };
+
+  db.prepare(`
+    INSERT INTO system_config (key, value) VALUES (?, ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value
+  `).run(EXAMBROWSER_CONFIG_KEY, JSON.stringify(next));
+
+  recordAuditLog({
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    actorRole: req.user!.role,
+    category: 'branding',
+    action: 'Memperbarui Konfigurasi Exam Browser & Kiosk',
+    targetLabel: next.serverUrl || 'Exam Browser',
+    details: {
+      enabled: next.enabled,
+      blockScreenshot: next.blockScreenshot,
+      lockTaskMode: next.lockTaskMode,
+      blockStatusBar: next.blockStatusBar,
+      requireExamBrowser: next.requireExamBrowser,
+    },
+  });
+  res.json({ config: next });
+});
+
+app.get('/api/exambrowser/config.niskala', (req, res) => {
+  const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'http').split(',')[0].trim();
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '');
+  const origin = host ? `${proto}://${host}` : '';
+  const cfg = getExamBrowserConfig(origin);
+  const branding = getSchoolBranding();
+  const payload = {
+    schema: 'niskala-exambrowser/v1',
+    appName: branding.appName,
+    schoolName: branding.schoolName,
+    serverUrl: cfg.serverUrl || origin,
+    kioskPin: cfg.kioskPin,
+    blockScreenshot: cfg.blockScreenshot,
+    lockTaskMode: cfg.lockTaskMode,
+    blockStatusBar: cfg.blockStatusBar,
+    userAgentTag: 'NiskalaExamBrowser/1.0',
+    generatedAt: new Date().toISOString(),
+  };
+  res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Content-Disposition', 'attachment; filename="niskala-exambrowser.niskala-cbt.json"');
+  res.send(JSON.stringify(payload, null, 2));
+});
+
 app.get('/api/crypto/public-key', (_req, res) => {
   res.json({
     algorithm: 'RSA-OAEP-256+AES-256-GCM',
