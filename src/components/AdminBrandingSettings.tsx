@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import {
   Building2,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Image as ImageIcon,
   MapPin,
   Palette,
@@ -42,6 +44,25 @@ export const AdminBrandingSettings: React.FC<AdminBrandingSettingsProps> = ({
   const [uploadingHero, setUploadingHero] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [openSections, setOpenSections] = useState<{
+    identity: boolean;
+    media: boolean;
+    theme: boolean;
+    profile: boolean;
+  }>({
+    identity: true,
+    media: false,
+    theme: false,
+    profile: false,
+  });
+
+  const toggleSection = (key: keyof typeof openSections) => {
+    setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const setAllSections = (open: boolean) => {
+    setOpenSections({ identity: open, media: open, theme: open, profile: open });
+  };
 
   // Active Admin Profile Form
   const [adminName, setAdminName] = useState(currentUser.name);
@@ -260,16 +281,50 @@ export const AdminBrandingSettings: React.FC<AdminBrandingSettingsProps> = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Settings Form */}
-        <div className="lg:col-span-7 space-y-6">
-          <form id="white-label-branding-form" onSubmit={handleSaveBranding} className="space-y-6">
-            {/* 1. Identitas Sekolah */}
-            <section className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
-              <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                <Building2 className="h-4 w-4 text-[#1D4ED8]" />
-                <h2 className="text-sm font-bold text-slate-900">1. Identitas Aplikasi & Sekolah</h2>
-              </div>
+        <div className="lg:col-span-7 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs">
+            <span className="font-semibold text-slate-600">
+              Klik judul bagian untuk membuka/menutup pengaturan
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setAllSections(true)}
+                className="rounded-md border border-slate-200 px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Buka Semua
+              </button>
+              <button
+                type="button"
+                onClick={() => setAllSections(false)}
+                className="rounded-md border border-slate-200 px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Tutup Semua
+              </button>
+            </div>
+          </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <form id="white-label-branding-form" onSubmit={handleSaveBranding} className="space-y-4">
+            {/* 1. Identitas Sekolah */}
+            <section className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+              <button
+                type="button"
+                onClick={() => toggleSection('identity')}
+                className="flex w-full items-center justify-between gap-2 px-5 py-3.5 text-left hover:bg-slate-50/70 cursor-pointer"
+              >
+                <div className="flex items-center gap-2">
+                  <Building2 className="h-4 w-4 text-[#1D4ED8]" />
+                  <h2 className="text-sm font-bold text-slate-900">1. Identitas Aplikasi & Sekolah</h2>
+                </div>
+                {openSections.identity ? (
+                  <ChevronDown className="h-4 w-4 text-slate-500" />
+                ) : (
+                  <ChevronRight className="h-4 w-4 text-slate-500" />
+                )}
+              </button>
+
+              {openSections.identity && (
+              <div className="border-t border-slate-100 p-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">
                     Nama Aplikasi / Brand CBT
@@ -353,16 +408,31 @@ export const AdminBrandingSettings: React.FC<AdminBrandingSettingsProps> = ({
                   />
                 </div>
               </div>
+              )}
             </section>
 
             {/* 2. Logo Sekolah & Gambar Depan Login */}
-            <section className="rounded-xl border border-slate-200 bg-white p-5 space-y-5">
-              <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                <ImageIcon className="h-4 w-4 text-[#1D4ED8]" />
-                <h2 className="text-sm font-bold text-slate-900">
-                  2. Logo Sekolah & Gambar Halaman Depan Login
-                </h2>
-              </div>
+            <section className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+              <button
+                type="button"
+                onClick={() => toggleSection('media')}
+                className="flex w-full items-center justify-between gap-2 px-5 py-3.5 text-left hover:bg-slate-50/70 cursor-pointer"
+              >
+                <div className="flex items-center gap-2">
+                  <ImageIcon className="h-4 w-4 text-[#1D4ED8]" />
+                  <h2 className="text-sm font-bold text-slate-900">
+                    2. Logo, Portal Login, Fitur Akses &amp; Geofence
+                  </h2>
+                </div>
+                {openSections.media ? (
+                  <ChevronDown className="h-4 w-4 text-slate-500" />
+                ) : (
+                  <ChevronRight className="h-4 w-4 text-slate-500" />
+                )}
+              </button>
+
+              {openSections.media && (
+              <div className="border-t border-slate-100 p-5 space-y-5">
 
               {/* School Logo */}
               <div className="space-y-2.5">
@@ -796,14 +866,30 @@ export const AdminBrandingSettings: React.FC<AdminBrandingSettingsProps> = ({
                   </div>
                 </div>
               </div>
+              </div>
+              )}
             </section>
 
             {/* 3. Warna Tema Sekolah */}
-            <section className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
-              <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                <Palette className="h-4 w-4 text-[#1D4ED8]" />
-                <h2 className="text-sm font-bold text-slate-900">3. Warna Identitas Sekolah</h2>
-              </div>
+            <section className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+              <button
+                type="button"
+                onClick={() => toggleSection('theme')}
+                className="flex w-full items-center justify-between gap-2 px-5 py-3.5 text-left hover:bg-slate-50/70 cursor-pointer"
+              >
+                <div className="flex items-center gap-2">
+                  <Palette className="h-4 w-4 text-[#1D4ED8]" />
+                  <h2 className="text-sm font-bold text-slate-900">3. Warna Identitas &amp; Latar CBT</h2>
+                </div>
+                {openSections.theme ? (
+                  <ChevronDown className="h-4 w-4 text-slate-500" />
+                ) : (
+                  <ChevronRight className="h-4 w-4 text-slate-500" />
+                )}
+              </button>
+
+              {openSections.theme && (
+              <div className="border-t border-slate-100 p-5 space-y-4">
 
               <div className="flex flex-wrap gap-2">
                 {BRAND_COLOR_PRESETS.map((preset) => {
@@ -917,34 +1003,47 @@ export const AdminBrandingSettings: React.FC<AdminBrandingSettingsProps> = ({
                   })}
                 </div>
               </div>
-
-              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-4">
-                <button
-                  type="submit"
-                  disabled={savingBranding}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#1D4ED8] px-5 min-h-[40px] text-xs font-semibold text-white hover:bg-[#1E40AF] whitespace-nowrap cursor-pointer disabled:opacity-50"
-                >
-                  <Save className="h-3.5 w-3.5" />
-                  {savingBranding ? 'Menyimpan...' : 'Simpan Tema & White Label'}
-                </button>
               </div>
+              )}
             </section>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3.5">
+              <button
+                type="submit"
+                disabled={savingBranding}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#1D4ED8] px-5 min-h-[40px] text-xs font-semibold text-white hover:bg-[#1E40AF] whitespace-nowrap cursor-pointer disabled:opacity-50"
+              >
+                <Save className="h-3.5 w-3.5" />
+                {savingBranding ? 'Menyimpan...' : 'Simpan Tema & White Label'}
+              </button>
+            </div>
           </form>
 
           {/* 4. Pengaturan Profil & Penggantian Nama Admin */}
           <form
             onSubmit={handleSaveAdminProfile}
-            className="rounded-xl border border-slate-200 bg-white p-5 space-y-4"
+            className="rounded-xl border border-slate-200 bg-white overflow-hidden"
           >
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <button
+              type="button"
+              onClick={() => toggleSection('profile')}
+              className="flex w-full items-center justify-between gap-2 px-5 py-3.5 text-left hover:bg-slate-50/70 cursor-pointer"
+            >
               <div className="flex items-center gap-2">
                 <UserCog className="h-4 w-4 text-[#1D4ED8]" />
                 <h2 className="text-sm font-bold text-slate-900">
                   4. Profil & Penggantian Nama Admin Aktif
                 </h2>
               </div>
-              <span className="text-xs text-slate-500">Tampil di Sidebar & Berita Acara</span>
-            </div>
+              {openSections.profile ? (
+                <ChevronDown className="h-4 w-4 text-slate-500" />
+              ) : (
+                <ChevronRight className="h-4 w-4 text-slate-500" />
+              )}
+            </button>
+
+            {openSections.profile && (
+            <div className="border-t border-slate-100 p-5 space-y-4">
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
@@ -1007,6 +1106,8 @@ export const AdminBrandingSettings: React.FC<AdminBrandingSettingsProps> = ({
                 {savingAdmin ? 'Menyimpan...' : 'Simpan Profil Admin'}
               </button>
             </div>
+            </div>
+            )}
           </form>
         </div>
 

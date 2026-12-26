@@ -4,6 +4,14 @@ Seluruh catatan pembaruan fitur, optimasi, dan perbaikan bug pada **Niskala CBT 
 
 ---
 
+## [v1.6.0] - [2026-12-26] — Efisiensi Tampilan Identitas & White Label (Collapsible Accordion)
+
+### Pembaruan UI
+- **Pengaturan White Label Ringkas & Collapsible (`AdminBrandingSettings.tsx`)**:
+  - Mengubah 4 bagian pengaturan (*Identitas Sekolah*, *Logo & Fitur Akses/Geofence*, *Warna & Latar CBT*, dan *Profil Admin*) menjadi kartu akordeon *collapsible* dengan tombol **Buka Semua / Tutup Semua** serta tombol **Simpan Tema & White Label** yang selalu mudah dijangkau di bagian bawah.
+
+---
+
 ## [v1.5.0] - [2026-12-26] — Mode Universal SD, SMP, SMA/SMK & Kuliah (Mahasiswa)
 
 ### Fitur Baru
