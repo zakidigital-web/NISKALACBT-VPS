@@ -13,9 +13,10 @@ Menetapkan rilis stabil perdana **Niskala CBT v1.0.0** sebagai versi dasar resmi
 - **Dukungan Akun & Jadwal Tryout SD**:
   - Memperbarui normalisasi kelas pada `server.ts`, `AdminAcademicSetup.tsx`, `AdminCrossGradeOrchestrator.tsx`, dan `StudentPortal.tsx` agar kelas `SD-TRYOUT`, `VI-*`, atau `6-*` otomatis dikenali sebagai jenjang **`Tryout SD`**.
   - Menambahkan tombol preset cepat **Pakai Preset Tryout SD** pada modal tambah peserta serta filter jenjang **Tryout SD** di Setup Akademik & Penjadwalan Ujian.
-- **Leaderboard Tryout (Opsional)**:
+- **Leaderboard Tryout (Opsional & Halaman Khusus)**:
   - Menambahkan kolom `exams.show_leaderboard` (default `0` / disembunyikan) dan opsi **Tampilkan Leaderboard Tryout ke Peserta (Opsional)** saat membuat jadwal ujian maupun di toolbar **Analitik & Penilaian** (`TeacherAnalyticsAndGrading.tsx`).
-  - Menambahkan endpoint `GET /api/exams/:examId/leaderboard` serta modal **Leaderboard Tryout** bagi Admin/Guru (selalu dapat memantau peringkat) dan di Portal Siswa (`StudentPortal.tsx`, hanya muncul jika diaktifkan panitia).
+  - Menambahkan halaman khusus **Leaderboard Tryout** (`LeaderboardPage.tsx`) di sidebar Admin/Guru serta rute publik **`/leaderboard`** (auto-refresh 10 detik, podium Top 3, pencarian peserta) yang dapat **diaktifkan / dinonaktifkan oleh Admin** (`POST /api/admin/leaderboard-page` & sakelar di `AdminBrandingSettings.tsx`).
+  - Menambahkan endpoint `GET /api/exams/:examId/leaderboard` & `GET /api/leaderboard/public` serta tombol **Leaderboard** di Portal Siswa (`StudentPortal.tsx`, hanya muncul jika diaktifkan panitia).
 
 ---
 

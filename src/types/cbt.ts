@@ -454,6 +454,7 @@ export interface SchoolBranding {
   bgPattern?: CbtBgPattern;
   showDemoAccounts: boolean;
   showCreatedBy?: boolean;
+  leaderboardPageEnabled?: boolean;
   geofenceEnabled?: boolean;
   geofenceLat?: number | null;
   geofenceLng?: number | null;

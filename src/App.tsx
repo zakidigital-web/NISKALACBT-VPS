@@ -17,6 +17,7 @@ import {
   MonitorCheck,
   QrCode,
   ShieldCheck,
+  Trophy,
   UserCog,
   Users,
   X,
@@ -85,6 +86,10 @@ const AdminSimulationCenter = lazyWithRetry(
   () => import('./components/AdminSimulationCenter'),
   'AdminSimulationCenter'
 );
+const LeaderboardPage = lazyWithRetry(
+  () => import('./components/LeaderboardPage'),
+  'LeaderboardPage'
+);
 import type {
   Exam,
   ExamSession,
@@ -103,6 +108,7 @@ type NavSection =
   | 'orchestrator'
   | 'monitor'
   | 'analytics'
+  | 'leaderboard'
   | 'bank'
   | 'simulation'
   | 'qr_cards'
@@ -363,6 +369,40 @@ export default function App() {
     }
   };
 
+  const [isPublicLeaderboardRoute, setIsPublicLeaderboardRoute] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.location.pathname.replace(/\/+$/, '') === '/leaderboard' ||
+      new URLSearchParams(window.location.search).get('view') === 'leaderboard'
+    );
+  });
+
+  // 0. Standalone Public Leaderboard Page (/leaderboard)
+  if (isPublicLeaderboardRoute) {
+    return (
+      <ChunkErrorBoundary>
+        <Suspense
+          fallback={
+            <div className="min-h-screen flex items-center justify-center bg-slate-50 text-xs font-medium text-slate-500">
+              Memuat Halaman Leaderboard...
+            </div>
+          }
+        >
+          <LeaderboardPage
+            mode="public"
+            branding={branding}
+            onExitPublic={() => {
+              if (typeof window !== 'undefined') {
+                window.history.pushState({}, '', '/');
+              }
+              setIsPublicLeaderboardRoute(false);
+            }}
+          />
+        </Suspense>
+      </ChunkErrorBoundary>
+    );
+  }
+
   // 1. Unauthenticated Login Portal
   if (!user || !authToken) {
     return <LoginPortal branding={branding} onLoginSuccess={handleLoginSuccess} />;
@@ -574,6 +614,7 @@ export default function App() {
         { id: 'orchestrator', label: '2. Manajemen Ujian', icon: Layers, roles: ['admin', 'teacher'] },
         { id: 'monitor', label: '3. Pemantauan Live', icon: MonitorCheck, roles: ['admin', 'teacher'] },
         { id: 'analytics', label: '4. Nilai & Koreksi', icon: BarChart3, roles: ['admin', 'teacher'] },
+        { id: 'leaderboard', label: 'Leaderboard Tryout', icon: Trophy, roles: ['admin', 'teacher'] },
       ],
     },
     {
@@ -616,6 +657,8 @@ export default function App() {
         return p.canMonitorLive;
       case 'analytics':
         return p.canGradeAndAnalytics;
+      case 'leaderboard':
+        return p.canGradeAndAnalytics || p.canMonitorLive;
       case 'simulation':
         return p.canAccessSimulation;
       case 'archive':
@@ -986,6 +1029,17 @@ export default function App() {
               selectedExamId={selectedExamId}
               onSelectExam={setSelectedExamId}
               branding={branding}
+              onExamsChanged={() => void loadExams()}
+            />
+          )}
+
+          {activeNav === 'leaderboard' && (
+            <LeaderboardPage
+              mode="dashboard"
+              branding={branding}
+              userRole={user.role}
+              exams={exams}
+              onBrandingUpdated={(next) => setBranding(next)}
               onExamsChanged={() => void loadExams()}
             />
           )}

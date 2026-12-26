@@ -24,6 +24,7 @@ export const DEFAULT_SCHOOL_BRANDING: SchoolBranding = {
   bgPattern: 'default',
   showDemoAccounts: true,
   showCreatedBy: true,
+  leaderboardPageEnabled: true,
   geofenceEnabled: false,
   geofenceLat: null,
   geofenceLng: null,

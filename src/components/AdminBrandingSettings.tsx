@@ -593,6 +593,46 @@ export const AdminBrandingSettings: React.FC<AdminBrandingSettingsProps> = ({
                     </button>
                   </div>
 
+                  {/* Optional Leaderboard Public Page Toggle */}
+                  <div className="mt-3 border-t border-slate-200 pt-3 flex items-center justify-between gap-4 text-xs">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-slate-900">
+                          Halaman Leaderboard Tryout Publik (`/leaderboard`)
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            form.leaderboardPageEnabled !== false
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-slate-200 text-slate-600'
+                          }`}
+                        >
+                          {form.leaderboardPageEnabled !== false ? 'Aktif' : 'Nonaktif'}
+                        </span>
+                      </div>
+                      <p className="text-slate-600">
+                        Jika aktif, halaman khusus leaderboard (`/leaderboard`) dapat dibuka oleh peserta maupun ditampilkan di layar proyektor untuk ujian yang diaktifkan leaderboard-nya.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={form.leaderboardPageEnabled !== false}
+                      onClick={() =>
+                        updateField('leaderboardPageEnabled', form.leaderboardPageEnabled === false)
+                      }
+                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                        form.leaderboardPageEnabled !== false ? 'bg-emerald-600' : 'bg-slate-300'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow transition-transform ${
+                          form.leaderboardPageEnabled !== false ? 'translate-x-5.5' : 'translate-x-1'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
                   {/* Optional Geofence / School Area Radius */}
                   <div className="mt-3 border-t border-slate-200 pt-3 space-y-3 text-xs">
                     <div className="flex items-center justify-between gap-4">

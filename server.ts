@@ -681,6 +681,10 @@ function getSchoolBranding(): SchoolBranding {
       typeof saved.showCreatedBy === 'boolean'
         ? saved.showCreatedBy
         : DEFAULT_SCHOOL_BRANDING.showCreatedBy,
+    leaderboardPageEnabled:
+      typeof saved.leaderboardPageEnabled === 'boolean'
+        ? saved.leaderboardPageEnabled
+        : DEFAULT_SCHOOL_BRANDING.leaderboardPageEnabled,
     geofenceEnabled:
       typeof saved.geofenceEnabled === 'boolean'
         ? saved.geofenceEnabled
@@ -905,6 +909,10 @@ app.put('/api/branding', requireAuth(['admin']), (req: AuthRequest, res) => {
       typeof body.showCreatedBy === 'boolean'
         ? body.showCreatedBy
         : current.showCreatedBy,
+    leaderboardPageEnabled:
+      typeof body.leaderboardPageEnabled === 'boolean'
+        ? body.leaderboardPageEnabled
+        : current.leaderboardPageEnabled,
     geofenceEnabled:
       typeof body.geofenceEnabled === 'boolean'
         ? body.geofenceEnabled
@@ -3880,6 +3888,112 @@ app.get('/api/exams/:examId/leaderboard', requireAuth(['admin', 'teacher', 'stud
   });
 });
 
+app.post('/api/admin/leaderboard-page', requireAuth(['admin']), (req: AuthRequest, res) => {
+  const { enabled } = req.body as { enabled?: boolean };
+  const current = getSchoolBranding();
+  const next: SchoolBranding = {
+    ...current,
+    leaderboardPageEnabled: enabled === true,
+  };
+  saveSchoolBranding(next);
+  const resolved = getSchoolBranding();
+  recordAuditLog({
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    actorRole: req.user!.role,
+    category: 'branding',
+    action: resolved.leaderboardPageEnabled
+      ? 'Mengaktifkan Halaman Leaderboard Tryout Publik'
+      : 'Menonaktifkan Halaman Leaderboard Tryout Publik',
+    targetLabel: 'Halaman Leaderboard',
+    details: { leaderboardPageEnabled: resolved.leaderboardPageEnabled },
+  });
+  broadcastToRoles(['admin', 'teacher', 'student'], 'branding:updated', resolved);
+  res.json({ branding: resolved });
+});
+
+app.get('/api/leaderboard/public', (req, res) => {
+  const branding = getSchoolBranding();
+  if (branding.leaderboardPageEnabled === false) {
+    res.json({
+      enabled: false,
+      exams: [],
+      selectedExamId: null,
+      exam: null,
+      entries: [],
+    });
+    return;
+  }
+
+  const publicExams = db
+    .prepare(`
+      SELECT id, title, subject, grade_level, kkm, scheduled_at, status
+      FROM exams
+      WHERE archived = 0 AND show_leaderboard = 1
+      ORDER BY scheduled_at DESC
+    `)
+    .all() as Array<Record<string, unknown>>;
+
+  const requestedId = String(req.query.examId || '').trim();
+  const selectedRow =
+    (requestedId ? publicExams.find((e) => String(e.id) === requestedId) : undefined) ||
+    publicExams[0];
+
+  if (!selectedRow) {
+    res.json({
+      enabled: true,
+      exams: [],
+      selectedExamId: null,
+      exam: null,
+      entries: [],
+    });
+    return;
+  }
+
+  const examId = String(selectedRow.id);
+  const rows = db
+    .prepare(`
+      SELECT s.student_id, s.final_score, s.passed_kkm, s.submitted_at,
+             u.name AS student_name, u.class_name AS student_class, u.room AS student_room
+      FROM submissions s
+      JOIN users u ON u.id = s.student_id
+      WHERE s.exam_id = ?
+      ORDER BY s.final_score DESC, s.submitted_at ASC
+      LIMIT 100
+    `)
+    .all(examId) as Array<Record<string, unknown>>;
+
+  res.json({
+    enabled: true,
+    exams: publicExams.map((e) => ({
+      id: String(e.id),
+      title: String(e.title),
+      subject: String(e.subject),
+      gradeLevel: String(e.grade_level),
+      kkm: Number(e.kkm || 75),
+      status: String(e.status || 'active'),
+    })),
+    selectedExamId: examId,
+    exam: {
+      id: examId,
+      title: String(selectedRow.title),
+      subject: String(selectedRow.subject),
+      gradeLevel: String(selectedRow.grade_level),
+      kkm: Number(selectedRow.kkm || 75),
+    },
+    entries: rows.map((r, idx) => ({
+      rank: idx + 1,
+      studentId: String(r.student_id),
+      studentName: String(r.student_name || 'Peserta'),
+      studentClass: String(r.student_class || ''),
+      studentRoom: String(r.student_room || ''),
+      finalScore: Number(r.final_score || 0),
+      passedKkm: Boolean(r.passed_kkm),
+      submittedAt: String(r.submitted_at || ''),
+    })),
+  });
+});
+
 app.patch('/api/exams/:id/archive', requireAuth(['admin', 'teacher']), (req: AuthRequest, res) => {
   const examId = req.params.id;
   const existing = db.prepare('SELECT * FROM exams WHERE id = ?').get(examId) as
@@ -6697,6 +6811,112 @@ app.get('/api/exams/:examId/leaderboard', requireAuth(['admin', 'teacher', 'stud
     gradeLevel: String(examRow.grade_level),
     showLeaderboard,
     entries,
+  });
+});
+
+app.post('/api/admin/leaderboard-page', requireAuth(['admin']), (req: AuthRequest, res) => {
+  const { enabled } = req.body as { enabled?: boolean };
+  const current = getSchoolBranding();
+  const next: SchoolBranding = {
+    ...current,
+    leaderboardPageEnabled: enabled === true,
+  };
+  saveSchoolBranding(next);
+  const resolved = getSchoolBranding();
+  recordAuditLog({
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    actorRole: req.user!.role,
+    category: 'branding',
+    action: resolved.leaderboardPageEnabled
+      ? 'Mengaktifkan Halaman Leaderboard Tryout Publik'
+      : 'Menonaktifkan Halaman Leaderboard Tryout Publik',
+    targetLabel: 'Halaman Leaderboard',
+    details: { leaderboardPageEnabled: resolved.leaderboardPageEnabled },
+  });
+  broadcastToRoles(['admin', 'teacher', 'student'], 'branding:updated', resolved);
+  res.json({ branding: resolved });
+});
+
+app.get('/api/leaderboard/public', (req, res) => {
+  const branding = getSchoolBranding();
+  if (branding.leaderboardPageEnabled === false) {
+    res.json({
+      enabled: false,
+      exams: [],
+      selectedExamId: null,
+      exam: null,
+      entries: [],
+    });
+    return;
+  }
+
+  const publicExams = db
+    .prepare(`
+      SELECT id, title, subject, grade_level, kkm, scheduled_at, status
+      FROM exams
+      WHERE archived = 0 AND show_leaderboard = 1
+      ORDER BY scheduled_at DESC
+    `)
+    .all() as Array<Record<string, unknown>>;
+
+  const requestedId = String(req.query.examId || '').trim();
+  const selectedRow =
+    (requestedId ? publicExams.find((e) => String(e.id) === requestedId) : undefined) ||
+    publicExams[0];
+
+  if (!selectedRow) {
+    res.json({
+      enabled: true,
+      exams: [],
+      selectedExamId: null,
+      exam: null,
+      entries: [],
+    });
+    return;
+  }
+
+  const examId = String(selectedRow.id);
+  const rows = db
+    .prepare(`
+      SELECT s.student_id, s.final_score, s.passed_kkm, s.submitted_at,
+             u.name AS student_name, u.class_name AS student_class, u.room AS student_room
+      FROM submissions s
+      JOIN users u ON u.id = s.student_id
+      WHERE s.exam_id = ?
+      ORDER BY s.final_score DESC, s.submitted_at ASC
+      LIMIT 100
+    `)
+    .all(examId) as Array<Record<string, unknown>>;
+
+  res.json({
+    enabled: true,
+    exams: publicExams.map((e) => ({
+      id: String(e.id),
+      title: String(e.title),
+      subject: String(e.subject),
+      gradeLevel: String(e.grade_level),
+      kkm: Number(e.kkm || 75),
+      status: String(e.status || 'active'),
+    })),
+    selectedExamId: examId,
+    exam: {
+      id: examId,
+      title: String(selectedRow.title),
+      subject: String(selectedRow.subject),
+      gradeLevel: String(selectedRow.grade_level),
+      kkm: Number(selectedRow.kkm || 75),
+    },
+    entries: rows.map((r, idx) => ({
+      rank: idx + 1,
+      studentId: String(r.student_id),
+      studentName: String(r.student_name || 'Peserta'),
+      studentClass: String(r.student_class || ''),
+      studentRoom: String(r.student_room || ''),
+      finalScore: Number(r.final_score || 0),
+      passedKkm: Boolean(r.passed_kkm),
+      submittedAt: String(r.submitted_at || ''),
+    })),
   });
 });
 
