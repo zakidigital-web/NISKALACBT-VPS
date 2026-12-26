@@ -3862,12 +3862,12 @@ app.get('/api/exams/:examId/leaderboard', requireAuth(['admin', 'teacher', 'stud
 
   const rows = db
     .prepare(`
-      SELECT s.student_id, s.final_score, s.passed_kkm, s.submitted_at,
+      SELECT s.student_id, s.percentage AS final_score, s.passed_kkm, s.submitted_at,
              u.name AS student_name, u.class_name AS student_class, u.room AS student_room
       FROM submissions s
       JOIN users u ON u.id = s.student_id
       WHERE s.exam_id = ?
-      ORDER BY s.final_score DESC, s.submitted_at ASC
+      ORDER BY s.percentage DESC, s.submitted_at ASC
       LIMIT 100
     `)
     .all(examId) as Array<Record<string, unknown>>;
@@ -3959,12 +3959,12 @@ app.get('/api/leaderboard/public', (req, res) => {
   const examId = String(selectedRow.id);
   const rows = db
     .prepare(`
-      SELECT s.student_id, s.final_score, s.passed_kkm, s.submitted_at,
+      SELECT s.student_id, s.percentage AS final_score, s.passed_kkm, s.submitted_at,
              u.name AS student_name, u.class_name AS student_class, u.room AS student_room
       FROM submissions s
       JOIN users u ON u.id = s.student_id
       WHERE s.exam_id = ?
-      ORDER BY s.final_score DESC, s.submitted_at ASC
+      ORDER BY s.percentage DESC, s.submitted_at ASC
       LIMIT 100
     `)
     .all(examId) as Array<Record<string, unknown>>;
@@ -6788,12 +6788,12 @@ app.get('/api/exams/:examId/leaderboard', requireAuth(['admin', 'teacher', 'stud
 
   const rows = db
     .prepare(`
-      SELECT s.student_id, s.final_score, s.passed_kkm, s.submitted_at,
+      SELECT s.student_id, s.percentage AS final_score, s.passed_kkm, s.submitted_at,
              u.name AS student_name, u.class_name AS student_class, u.room AS student_room
       FROM submissions s
       JOIN users u ON u.id = s.student_id
       WHERE s.exam_id = ?
-      ORDER BY s.final_score DESC, s.submitted_at ASC
+      ORDER BY s.percentage DESC, s.submitted_at ASC
       LIMIT 100
     `)
     .all(examId) as Array<Record<string, unknown>>;
@@ -6885,12 +6885,12 @@ app.get('/api/leaderboard/public', (req, res) => {
   const examId = String(selectedRow.id);
   const rows = db
     .prepare(`
-      SELECT s.student_id, s.final_score, s.passed_kkm, s.submitted_at,
+      SELECT s.student_id, s.percentage AS final_score, s.passed_kkm, s.submitted_at,
              u.name AS student_name, u.class_name AS student_class, u.room AS student_room
       FROM submissions s
       JOIN users u ON u.id = s.student_id
       WHERE s.exam_id = ?
-      ORDER BY s.final_score DESC, s.submitted_at ASC
+      ORDER BY s.percentage DESC, s.submitted_at ASC
       LIMIT 100
     `)
     .all(examId) as Array<Record<string, unknown>>;
