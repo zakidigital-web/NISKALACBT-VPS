@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiFetch } from '../lib/apiClient';
+import { UNIVERSAL_GRADE_GROUPS } from '../lib/gradeLevels';
 import { AdminFollowupManager } from './AdminFollowupManager';
 import type { Exam, ExamBatch, QuestionBank, SchoolClass, UserRole } from '../types/cbt';
 
@@ -1302,8 +1303,16 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-              <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 w-fit overflow-x-auto">
-                {['all', 'Kelas VII', 'Kelas VIII', 'Kelas IX', 'Tryout SD'].map((g) => (
+              <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 w-fit overflow-x-auto max-w-full">
+                {Array.from(
+                  new Set([
+                    'all',
+                    'Kelas VII',
+                    'Kelas VIII',
+                    'Kelas IX',
+                    ...exams.map((e) => e.gradeLevel).filter(Boolean),
+                  ])
+                ).map((g) => (
                   <button
                     key={g}
                     type="button"
@@ -1768,10 +1777,16 @@ export const AdminCrossGradeOrchestrator: React.FC<AdminCrossGradeOrchestratorPr
                         }}
                         className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
                       >
-                        <option value="Kelas VII">Kelas VII</option>
-                        <option value="Kelas VIII">Kelas VIII</option>
-                        <option value="Kelas IX">Kelas IX</option>
-                        <option value="Tryout SD">Tryout SD</option>
+                        {UNIVERSAL_GRADE_GROUPS.map((grp) => (
+                          <optgroup key={grp.category} label={grp.category}>
+                            {grp.options.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </optgroup>
+                        ))}
+                        <option value="Semua Jenjang">Semua Jenjang</option>
                       </select>
                     </div>
                   </div>

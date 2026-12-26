@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiFetch } from '../lib/apiClient';
+import { UNIVERSAL_GRADE_GROUPS } from '../lib/gradeLevels';
 import {
   downloadQuestionTemplateExcel,
   parseQuestionSpreadsheet,
@@ -865,9 +866,15 @@ export const TeacherQuestionBank: React.FC<TeacherQuestionBankProps> = ({
                 className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
               >
                 <option value="all">Semua Jenjang</option>
-                <option value="Kelas VII">Kelas VII</option>
-                <option value="Kelas VIII">Kelas VIII</option>
-                <option value="Kelas IX">Kelas IX</option>
+                {UNIVERSAL_GRADE_GROUPS.map((grp) => (
+                  <optgroup key={grp.category} label={grp.category}>
+                    {grp.options.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
               </select>
             </div>
           </div>
@@ -1815,9 +1822,15 @@ export const TeacherQuestionBank: React.FC<TeacherQuestionBankProps> = ({
                   onChange={(e) => setAiGrade(e.target.value)}
                   className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
                 >
-                  <option value="Kelas VII">Kelas VII</option>
-                  <option value="Kelas VIII">Kelas VIII</option>
-                  <option value="Kelas IX">Kelas IX</option>
+                  {UNIVERSAL_GRADE_GROUPS.map((grp) => (
+                    <optgroup key={grp.category} label={grp.category}>
+                      {grp.options.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
                 </select>
               </div>
               <div>
@@ -2479,9 +2492,15 @@ export const TeacherQuestionBank: React.FC<TeacherQuestionBankProps> = ({
                     onChange={(e) => setNewBank((p) => ({ ...p, gradeLevel: e.target.value }))}
                     className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
                   >
-                    <option value="Kelas VII">Kelas VII</option>
-                    <option value="Kelas VIII">Kelas VIII</option>
-                    <option value="Kelas IX">Kelas IX</option>
+                    {UNIVERSAL_GRADE_GROUPS.map((grp) => (
+                      <optgroup key={grp.category} label={grp.category}>
+                        {grp.options.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -2862,9 +2881,15 @@ export const TeacherQuestionBank: React.FC<TeacherQuestionBankProps> = ({
                     }
                     className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
                   >
-                    <option value="Kelas VII">Kelas VII</option>
-                    <option value="Kelas VIII">Kelas VIII</option>
-                    <option value="Kelas IX">Kelas IX</option>
+                    {UNIVERSAL_GRADE_GROUPS.map((grp) => (
+                      <optgroup key={grp.category} label={grp.category}>
+                        {grp.options.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
                   </select>
                 </div>
               </div>

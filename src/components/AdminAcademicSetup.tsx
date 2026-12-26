@@ -34,6 +34,10 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '../lib/apiClient';
 import {
+  UNIVERSAL_GRADE_GROUPS,
+  normalizeUniversalClassAndGrade,
+} from '../lib/gradeLevels';
+import {
   downloadClassTemplateExcel,
   downloadStudentTemplateExcel,
   parseClassSpreadsheet,
@@ -94,12 +98,7 @@ function toLocalDateTimeInput(iso?: string): string {
 }
 
 function inferGradeLabelFromClass(className: string): string {
-  const upper = className.trim().toUpperCase();
-  if (/^(SD|TRYOUT[\s\-_]*SD|VI\b|6\b)/i.test(upper)) return 'Tryout SD';
-  if (upper.startsWith('IX') || upper.startsWith('9')) return 'Kelas IX';
-  if (upper.startsWith('VIII') || upper.startsWith('8')) return 'Kelas VIII';
-  if (upper.startsWith('VII') || upper.startsWith('7')) return 'Kelas VII';
-  return 'Kelas VII';
+  return normalizeUniversalClassAndGrade(className).gradeLevel;
 }
 
 function formatTimeWindow(scheduledAt: string, durationMinutes: number): string {
@@ -2428,8 +2427,16 @@ export const AdminAcademicSetup: React.FC<AdminAcademicSetupProps> = ({
       {activeTab === 'classes' && (
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 w-fit overflow-x-auto">
-              {['all', 'Kelas VII', 'Kelas VIII', 'Kelas IX', 'Tryout SD'].map((g) => (
+            <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 w-fit overflow-x-auto max-w-full">
+              {Array.from(
+                new Set([
+                  'all',
+                  'Kelas VII',
+                  'Kelas VIII',
+                  'Kelas IX',
+                  ...classes.map((c) => c.gradeLevel).filter(Boolean),
+                ])
+              ).map((g) => (
                 <button
                   key={g}
                   type="button"
@@ -2670,8 +2677,16 @@ export const AdminAcademicSetup: React.FC<AdminAcademicSetupProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-              <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 w-fit overflow-x-auto">
-                {['all', 'Kelas VII', 'Kelas VIII', 'Kelas IX', 'Tryout SD'].map((g) => (
+              <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 w-fit overflow-x-auto max-w-full">
+                {Array.from(
+                  new Set([
+                    'all',
+                    'Kelas VII',
+                    'Kelas VIII',
+                    'Kelas IX',
+                    ...exams.map((e) => e.gradeLevel).filter(Boolean),
+                  ])
+                ).map((g) => (
                   <button
                     key={g}
                     type="button"
@@ -3070,22 +3085,31 @@ export const AdminAcademicSetup: React.FC<AdminAcademicSetupProps> = ({
 
             <form onSubmit={handleSaveStudent} className="space-y-3.5">
               {!editingStudent && (
-                <div className="flex items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 text-xs">
-                  <span className="font-medium text-[#0F294D]">
-                    Buat akun peserta <strong>Tryout SD</strong>?
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setStuClass('SD-TRYOUT');
-                      if (!stuRoom || stuRoom.startsWith('Lab Komputer')) {
-                        setStuRoom('Ruang Tryout SD');
-                      }
-                    }}
-                    className="rounded-md bg-[#1D4ED8] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#1E40AF] cursor-pointer shrink-0"
-                  >
-                    Pakai Preset Tryout SD
-                  </button>
+                <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-2.5 text-xs space-y-1.5">
+                  <p className="font-semibold text-[#0F294D]">
+                    Preset Cepat Jenjang (SD · SMP · SMA/SMK · Kuliah):
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { label: 'SD (6-A)', cls: '6-A', room: 'Ruang SD' },
+                      { label: 'Tryout SD', cls: 'SD-TRYOUT', room: 'Ruang Tryout SD' },
+                      { label: 'SMP (VII-A)', cls: 'VII-A', room: 'Lab Komputer 01' },
+                      { label: 'SMA/SMK (X-A)', cls: 'X-A', room: 'Lab Komputer 01' },
+                      { label: 'Kuliah (MHS-S1)', cls: 'MHS-S1', room: 'Ruang Kuliah 01' },
+                    ].map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => {
+                          setStuClass(preset.cls);
+                          setStuRoom(preset.room);
+                        }}
+                        className="rounded-md border border-blue-300 bg-white px-2 py-1 text-[11px] font-semibold text-[#0F294D] hover:bg-[#1D4ED8] hover:text-white cursor-pointer transition-colors"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
               <div>
@@ -3104,7 +3128,7 @@ export const AdminAcademicSetup: React.FC<AdminAcademicSetupProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
-                  NISN (Digunakan untuk Login)
+                  NISN / NIM / ID Peserta (Digunakan untuk Login)
                 </label>
                 <input
                   type="text"
@@ -3118,24 +3142,30 @@ export const AdminAcademicSetup: React.FC<AdminAcademicSetupProps> = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">Kelas / Rombel</label>
-                  <select
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Kelas / Rombel / Prodi
+                  </label>
+                  <input
+                    type="text"
+                    list="universal-class-suggestions"
                     value={stuClass}
-                    onChange={(e) => handleStudentClassSelect(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-medium text-[#0F294D]"
-                  >
+                    onChange={(e) => handleStudentClassSelect(e.target.value.toUpperCase())}
+                    placeholder="Contoh: 6-A, VII-A, XII-IPA-1, MHS-S1"
+                    required
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-medium text-[#0F294D] uppercase"
+                  />
+                  <datalist id="universal-class-suggestions">
                     {classes.map((c) => (
                       <option key={c.id} value={c.name}>
                         {c.name} ({c.gradeLevel})
                       </option>
                     ))}
-                    {!classes.some((c) => c.name === 'SD-TRYOUT') && (
-                      <option value="SD-TRYOUT">SD-TRYOUT (Tryout SD)</option>
-                    )}
-                    {!classes.some((c) => c.name === stuClass) && stuClass && stuClass !== 'SD-TRYOUT' && (
-                      <option value={stuClass}>{stuClass}</option>
-                    )}
-                  </select>
+                    <option value="SD-TRYOUT">SD-TRYOUT (Tryout SD)</option>
+                    <option value="6-A">6-A (Kelas VI SD)</option>
+                    <option value="X-A">X-A (Kelas X SMA/SMK)</option>
+                    <option value="XII-IPA-1">XII-IPA-1 (Kelas XII SMA)</option>
+                    <option value="MHS-S1">MHS-S1 (Mahasiswa / Kuliah)</option>
+                  </datalist>
                 </div>
 
                 <div>
@@ -3215,7 +3245,7 @@ export const AdminAcademicSetup: React.FC<AdminAcademicSetupProps> = ({
                     type="text"
                     value={clsName}
                     onChange={(e) => setClsName(e.target.value.toUpperCase())}
-                    placeholder="Contoh: VII-C"
+                    placeholder="Contoh: 6-A, VII-C, XII-IPA-1, TI-SEMESTER-3"
                     required
                     className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-semibold uppercase"
                   />
@@ -3227,10 +3257,15 @@ export const AdminAcademicSetup: React.FC<AdminAcademicSetupProps> = ({
                     onChange={(e) => setClsGrade(e.target.value)}
                     className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm"
                   >
-                    <option value="Kelas VII">Kelas VII</option>
-                    <option value="Kelas VIII">Kelas VIII</option>
-                    <option value="Kelas IX">Kelas IX</option>
-                    <option value="Tryout SD">Tryout SD (Kelas VI SD)</option>
+                    {UNIVERSAL_GRADE_GROUPS.map((grp) => (
+                      <optgroup key={grp.category} label={grp.category}>
+                        {grp.options.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -3404,9 +3439,16 @@ export const AdminAcademicSetup: React.FC<AdminAcademicSetupProps> = ({
                     }}
                     className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
                   >
-                    <option value="Kelas VII">Kelas VII</option>
-                    <option value="Kelas VIII">Kelas VIII</option>
-                    <option value="Kelas IX">Kelas IX</option>
+                    {UNIVERSAL_GRADE_GROUPS.map((grp) => (
+                      <optgroup key={grp.category} label={grp.category}>
+                        {grp.options.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                    <option value="Semua Jenjang">Semua Jenjang</option>
                   </select>
                 </div>
                 <div>

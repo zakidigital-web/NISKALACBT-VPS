@@ -1,4 +1,5 @@
 import { db, mapQuestionRow } from './database.ts';
+import { normalizeUniversalClassAndGrade } from '../src/lib/gradeLevels.ts';
 import type {
   Exam,
   ExamAnalyticsSummary,
@@ -8,33 +9,8 @@ import type {
   SubmissionRecord,
 } from '../src/types/cbt.ts';
 
-function normalizeClassForEligibility(raw: string): { className: string; gradeLevel: string } {
-  const cleaned = String(raw || '').trim().toUpperCase();
-  if (
-    cleaned.startsWith('SD') ||
-    cleaned.includes('TRYOUT') ||
-    /^VI([\s\-_]|$)/.test(cleaned) ||
-    /^6([\s\-_]|$)/.test(cleaned)
-  ) {
-    return {
-      className: cleaned.replace(/^TRYOUT[\s\-_]*SD$/i, 'SD-TRYOUT') || 'SD-TRYOUT',
-      gradeLevel: 'Tryout SD',
-    };
-  }
-  const numMatch = cleaned.match(/^(7|8|9)[\s\-_]*([A-Z0-9]+)?$/);
-  if (numMatch) {
-    const roman = numMatch[1] === '7' ? 'VII' : numMatch[1] === '8' ? 'VIII' : 'IX';
-    return { className: `${roman}-${numMatch[2] || 'A'}`, gradeLevel: `Kelas ${roman}` };
-  }
-  const romMatch = cleaned.match(/^(VIII|VII|IX)[\s\-_]*([A-Z0-9]+)?$/);
-  if (romMatch) {
-    return { className: `${romMatch[1]}-${romMatch[2] || 'A'}`, gradeLevel: `Kelas ${romMatch[1]}` };
-  }
-  return { className: cleaned || 'VII-A', gradeLevel: 'Kelas VII' };
-}
-
 function isStudentEligible(className: string, examGrade: string, targetClasses?: string): boolean {
-  const stu = normalizeClassForEligibility(className);
+  const stu = normalizeUniversalClassAndGrade(className);
   const cleanGrade = String(examGrade || '').trim().toUpperCase();
   if (
     cleanGrade &&
@@ -48,7 +24,7 @@ function isStudentEligible(className: string, examGrade: string, targetClasses?:
     .split(/[,;/|&+]+/)
     .map((t) => t.trim())
     .filter(Boolean)
-    .map((t) => normalizeClassForEligibility(t).className);
+    .map((t) => normalizeUniversalClassAndGrade(t).className);
   if (targets.length > 0 && !targets.includes(stu.className)) {
     return false;
   }

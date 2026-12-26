@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiFetch } from '../lib/apiClient';
+import { normalizeUniversalClassAndGrade } from '../lib/gradeLevels';
 import { tryGetBrowserGeolocation } from '../lib/geoHelper';
 import {
   getPendingOutboxItems,
@@ -158,19 +159,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
     }
   };
 
-  const upperClass = (user.className || '').trim().toUpperCase();
-  const studentGradeLevel =
-    upperClass.startsWith('SD') ||
-    upperClass.includes('TRYOUT') ||
-    upperClass.startsWith('VI-') ||
-    upperClass === 'VI' ||
-    upperClass.startsWith('6')
-      ? 'Tryout SD'
-      : upperClass.startsWith('VII-') || upperClass === 'VII'
-        ? 'Kelas VII'
-        : upperClass.startsWith('VIII-') || upperClass === 'VIII'
-          ? 'Kelas VIII'
-          : 'Kelas IX';
+  const studentGradeLevel = normalizeUniversalClassAndGrade(user.className || '').gradeLevel;
 
   const loadData = async () => {
     try {

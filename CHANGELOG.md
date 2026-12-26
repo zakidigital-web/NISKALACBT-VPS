@@ -4,6 +4,17 @@ Seluruh catatan pembaruan fitur, optimasi, dan perbaikan bug pada **Niskala CBT 
 
 ---
 
+## [v1.5.0] - [2026-12-26] — Mode Universal SD, SMP, SMA/SMK & Kuliah (Mahasiswa)
+
+### Fitur Baru
+- **Normalisasi Kelas & Jenjang Universal (`src/lib/gradeLevels.ts`)**:
+  - Mendukung penuh jenjang **SD/MI (`Kelas I`–`VI`, `Tryout SD`)**, **SMP/MTs (`Kelas VII`–`IX`)**, **SMA/SMK/MA (`Kelas X`–`XII`)**, **Kuliah / Mahasiswa (`Mahasiswa / Kuliah`)**, serta kelas/prodi custom (`Umum / Lainnya`) pada backend (`server.ts`, `scoringEngine.ts`) maupun portal siswa (`StudentPortal.tsx`).
+- **Pengaturan Peserta & Kelas Fleksibel (`AdminAcademicSetup.tsx`)**:
+  - Menambahkan tombol **Preset Cepat Jenjang** (`SD (6-A)`, `Tryout SD`, `SMP (VII-A)`, `SMA/SMK (X-A)`, `Kuliah (MHS-S1)`) saat menambah peserta, serta input kelas/prodi bebas dengan `datalist` saran kelas terdaftar.
+  - Memperbarui dropdown jenjang di manajemen kelas, bank soal (`TeacherQuestionBank.tsx`), dan penjadwalan ujian (`AdminCrossGradeOrchestrator.tsx`) dengan pengelompokan **SD/MI, SMP/MTs, SMA/SMK/MA, dan Kuliah/Umum**.
+
+---
+
 ## [v1.1.0] - [2026-12-26] — Sidebar Collapsible & Minimize Ikon + Pemisahan Menu Papan Peringkat + Laporan Kehadiran
 
 ### Fitur Baru

@@ -48,6 +48,7 @@ import {
   validateSchoolBackupArchive,
 } from './server/committeeTools.ts';
 import { DEFAULT_SCHOOL_BRANDING } from './src/lib/brandingDefaults.ts';
+import { normalizeUniversalClassAndGrade } from './src/lib/gradeLevels.ts';
 import type {
   AiProviderId,
   AttemptType,
@@ -290,44 +291,7 @@ function createNotification(
 }
 
 function normalizeSmpClassAndGrade(rawClass: string): { className: string; gradeLevel: string } {
-  const cleaned = rawClass.trim().toUpperCase().replace(/^KELAS\s+/i, '');
-  if (
-    /^SD(\b|[\s\-_])/i.test(cleaned) ||
-    /^TRYOUT[\s\-_]*SD/i.test(cleaned) ||
-    /^(VI|6)([\s\-_]|$)/i.test(cleaned)
-  ) {
-    return {
-      className: cleaned.replace(/^TRYOUT[\s\-_]*SD$/i, 'SD-TRYOUT') || 'SD-TRYOUT',
-      gradeLevel: 'Tryout SD',
-    };
-  }
-  const numericMatch = cleaned.match(/^(7|8|9)[\s\-_]*([A-Z0-9]+)?$/);
-  if (numericMatch) {
-    const roman = numericMatch[1] === '7' ? 'VII' : numericMatch[1] === '8' ? 'VIII' : 'IX';
-    const suffix = numericMatch[2] ? `-${numericMatch[2]}` : '-A';
-    return {
-      className: `${roman}${suffix}`,
-      gradeLevel: `Kelas ${roman}`,
-    };
-  }
-  const romanMatch = cleaned.match(/^(VIII|VII|IX)[\s\-_]*([A-Z0-9]+)?$/);
-  if (romanMatch) {
-    const roman = romanMatch[1];
-    const suffix = romanMatch[2] ? `-${romanMatch[2]}` : '-A';
-    return {
-      className: `${roman}${suffix}`,
-      gradeLevel: `Kelas ${roman}`,
-    };
-  }
-  const fallbackGrade = cleaned.startsWith('IX') || cleaned.startsWith('9')
-    ? 'Kelas IX'
-    : cleaned.startsWith('VIII') || cleaned.startsWith('8')
-      ? 'Kelas VIII'
-      : 'Kelas VII';
-  return {
-    className: cleaned || 'VII-A',
-    gradeLevel: fallbackGrade,
-  };
+  return normalizeUniversalClassAndGrade(rawClass);
 }
 
 function normalizeTargetClassesString(raw?: string): string {
@@ -2371,8 +2335,8 @@ app.post('/api/classes/import', requireAuth(['admin']), (req: AuthRequest, res) 
       if (!cleanRaw) continue;
       const normalized = normalizeSmpClassAndGrade(cleanRaw);
       const resolvedGrade =
-        raw.gradeLevel && ['Kelas VII', 'Kelas VIII', 'Kelas IX'].includes(raw.gradeLevel)
-          ? raw.gradeLevel
+        raw.gradeLevel && raw.gradeLevel.trim()
+          ? raw.gradeLevel.trim()
           : normalized.gradeLevel;
       const cap = Math.max(1, Math.min(5000, Number(raw.capacity) || 32));
       const teacher = String(raw.homeroomTeacher || '').trim();
