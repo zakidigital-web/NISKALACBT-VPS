@@ -12,6 +12,7 @@ import {
   Lock,
   WifiOff,
   Camera,
+  Trophy,
   Upload,
   X,
 } from 'lucide-react';
@@ -277,6 +278,15 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
           </div>
 
           <div className="flex w-full sm:w-auto items-center gap-2 sm:gap-2.5 shrink-0">
+            {branding.leaderboardPageEnabled !== false && (
+              <a
+                href="/leaderboard"
+                className="inline-flex min-h-[36px] flex-1 sm:flex-initial items-center justify-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 sm:px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 transition-colors whitespace-nowrap shrink-0"
+              >
+                <Trophy className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                <span>Leaderboard</span>
+              </a>
+            )}
             <button
               type="button"
               onClick={() => setShowGuideModal(true)}

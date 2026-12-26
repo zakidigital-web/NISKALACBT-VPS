@@ -233,7 +233,7 @@ export const LeaderboardPage: React.FC<LeaderboardPageProps> = ({
   const topThree = entries.slice(0, 3);
 
   // Public disabled state
-  if (mode === 'public' && !loading && !publicEnabled) {
+  if (mode === 'public' && (!publicEnabled || branding.leaderboardPageEnabled === false) && !loading) {
     return (
       <div
         className="min-h-screen flex items-center justify-center p-4"
