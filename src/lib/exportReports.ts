@@ -87,6 +87,29 @@ export function exportAnalyticsToExcel(analytics: ExamAnalyticsSummary): void {
   );
   XLSX.utils.book_append_sheet(wb, wsClass, 'Ringkasan Kelas');
 
+  // Sheet 4: Status Pengerjaan (Mengerjakan & Tidak Mengerjakan)
+  const participationRows = (analytics.participantStatuses || []).map((p, idx) => ({
+    No: idx + 1,
+    NISN: p.studentNisn || '-',
+    'Nama Siswa': p.studentName || '-',
+    Kelas: p.studentClass || '-',
+    Ruang: p.studentRoom || '-',
+    'Status Pengerjaan':
+      p.status === 'submitted'
+        ? 'SUDAH MENGERJAKAN'
+        : p.status === 'in_progress'
+          ? 'SEDANG MENGERJAKAN'
+          : 'TIDAK MENGERJAKAN',
+    'Nilai Akhir': p.finalScore !== null ? p.finalScore : '-',
+    'Waktu Kumpul': p.submittedAt ? new Date(p.submittedAt).toLocaleString('id-ID') : '-',
+  }));
+  const wsParticipation = XLSX.utils.json_to_sheet(
+    participationRows.length > 0
+      ? participationRows
+      : [{ Keterangan: 'Belum ada data peserta terdaftar.' }]
+  );
+  XLSX.utils.book_append_sheet(wb, wsParticipation, 'Kehadiran & Pengerjaan');
+
   const safeTitle = analytics.exam.subject.replace(/[^a-zA-Z0-9_-]/g, '_');
   XLSX.writeFile(wb, `Laporan_CBT_${safeTitle}_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
@@ -123,9 +146,10 @@ export function exportAnalyticsToPdf(
   );
 
   doc.setTextColor(15, 23, 42);
-  doc.setFontSize(10);
+  doc.setFontSize(9.5);
+  const notDoneCount = analytics.notSubmittedCount ?? Math.max(0, (analytics.participantStatuses?.length || 0) - analytics.submittedCount);
   doc.text(
-    `Peserta Mengumpulkan: ${analytics.submittedCount}   |   Rata-rata: ${analytics.averageScore}   |   Ketuntasan KKM: ${analytics.kkmPassRate}%   |   Rata-rata Integritas: ${analytics.averageIntegrityScore}/100`,
+    `Mengerjakan: ${analytics.submittedCount}   |   Tidak/Belum Mengerjakan: ${notDoneCount}   |   Rata-rata: ${analytics.averageScore}   |   Ketuntasan KKM: ${analytics.kkmPassRate}%`,
     14,
     38
   );
@@ -167,6 +191,33 @@ export function exportAnalyticsToPdf(
       item.qualityLabel,
     ]),
     headStyles: { fillColor: accentRgb, textColor: 255, fontSize: 8 },
+    bodyStyles: { fontSize: 8 },
+  });
+
+  const notSubmittedList = (analytics.participantStatuses || []).filter(
+    (p) => p.status !== 'submitted'
+  );
+  const afterItemsY =
+    ((doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY || 180) + 10;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.text(`Peserta Tidak / Belum Mengerjakan (${notSubmittedList.length})`, 14, afterItemsY);
+
+  autoTable(doc, {
+    startY: afterItemsY + 4,
+    head: [['No', 'NISN', 'Nama Peserta', 'Kelas', 'Ruang', 'Status']],
+    body:
+      notSubmittedList.length > 0
+        ? notSubmittedList.map((p, idx) => [
+            idx + 1,
+            p.studentNisn || '-',
+            p.studentName || '-',
+            p.studentClass || '-',
+            p.studentRoom || '-',
+            p.status === 'in_progress' ? 'Sedang Mengerjakan' : 'Tidak Mengerjakan',
+          ])
+        : [['-', '-', 'Seluruh peserta terdaftar telah mengumpulkan ujian.', '-', '-', '-']],
+    headStyles: { fillColor: [185, 28, 28], textColor: 255, fontSize: 8 },
     bodyStyles: { fontSize: 8 },
   });
 

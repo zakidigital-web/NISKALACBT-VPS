@@ -59,7 +59,11 @@ export const TeacherAnalyticsAndGrading: React.FC<TeacherAnalyticsAndGradingProp
   const [analytics, setAnalytics] = useState<ExamAnalyticsSummary | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loading, setLoading] = useState(true);
-  const [subTab, setSubTab] = useState<'grades' | 'items'>('grades');
+  const [subTab, setSubTab] = useState<'grades' | 'participation' | 'items'>('grades');
+  const [participationFilter, setParticipationFilter] = useState<
+    'all' | 'submitted' | 'not_submitted'
+  >('all');
+  const [participationSearch, setParticipationSearch] = useState('');
   const [savingReviewPolicy, setSavingReviewPolicy] = useState(false);
 
   // Essay grading modal & Student detail review & Score edit modal state
@@ -638,7 +642,7 @@ export const TeacherAnalyticsAndGrading: React.FC<TeacherAnalyticsAndGradingProp
             </div>
           </div>
 
-          {/* Sub-Tabs for Grades / Item Analysis */}
+          {/* Sub-Tabs for Grades / Participation / Item Analysis */}
           <div className="grid grid-cols-1 sm:inline-flex items-center gap-1 rounded-lg bg-slate-100 p-1 w-full sm:w-fit">
             <button
               type="button"
@@ -653,6 +657,18 @@ export const TeacherAnalyticsAndGrading: React.FC<TeacherAnalyticsAndGradingProp
             </button>
             <button
               type="button"
+              onClick={() => setSubTab('participation')}
+              className={`rounded-md px-3.5 py-2.5 sm:py-2 text-xs font-semibold cursor-pointer ${
+                subTab === 'participation'
+                  ? 'bg-white text-[#0F294D] shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Mengerjakan vs Tidak ({analytics.submittedCount}/
+              {analytics.participantStatuses?.length ?? analytics.totalParticipants})
+            </button>
+            <button
+              type="button"
               onClick={() => setSubTab('items')}
               className={`rounded-md px-3.5 py-2.5 sm:py-2 text-xs font-semibold cursor-pointer ${
                 subTab === 'items'
@@ -664,7 +680,143 @@ export const TeacherAnalyticsAndGrading: React.FC<TeacherAnalyticsAndGradingProp
             </button>
           </div>
 
-          {subTab === 'grades' ? (
+          {subTab === 'participation' ? (
+            (() => {
+              const allParticipants = analytics.participantStatuses || [];
+              const doneList = allParticipants.filter((p) => p.status === 'submitted');
+              const notDoneList = allParticipants.filter((p) => p.status !== 'submitted');
+              const q = participationSearch.trim().toLowerCase();
+              const filteredParticipants = allParticipants.filter((p) => {
+                if (participationFilter === 'submitted' && p.status !== 'submitted') return false;
+                if (participationFilter === 'not_submitted' && p.status === 'submitted') return false;
+                if (!q) return true;
+                return (
+                  p.studentName.toLowerCase().includes(q) ||
+                  p.studentNisn.toLowerCase().includes(q) ||
+                  p.studentClass.toLowerCase().includes(q)
+                );
+              });
+              return (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="rounded-xl border border-slate-200 bg-white p-4">
+                      <p className="text-xs font-medium text-slate-500">Total Peserta Terdaftar</p>
+                      <p className="mt-1 font-mono text-2xl font-bold text-[#0F294D]">
+                        {allParticipants.length}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
+                      <p className="text-xs font-medium text-[#15803D]">Sudah Mengerjakan</p>
+                      <p className="mt-1 font-mono text-2xl font-bold text-[#15803D]">
+                        {doneList.length}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-red-200 bg-red-50/50 p-4">
+                      <p className="text-xs font-medium text-[#B91C1C]">Tidak / Belum Mengerjakan</p>
+                      <p className="mt-1 font-mono text-2xl font-bold text-[#B91C1C]">
+                        {notDoneList.length}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-slate-200 bg-white p-3.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(
+                        [
+                          { id: 'all', label: `Semua (${allParticipants.length})` },
+                          { id: 'submitted', label: `Mengerjakan (${doneList.length})` },
+                          { id: 'not_submitted', label: `Tidak Mengerjakan (${notDoneList.length})` },
+                        ] as const
+                      ).map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setParticipationFilter(f.id)}
+                          className={`rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+                            participationFilter === f.id
+                              ? 'bg-[#0F294D] text-white'
+                              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="text"
+                      value={participationSearch}
+                      onChange={(e) => setParticipationSearch(e.target.value)}
+                      placeholder="Cari nama, NISN, atau kelas..."
+                      className="w-full sm:w-64 rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
+                    />
+                  </div>
+
+                  <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                    <table className="w-full text-left text-sm">
+                      <thead className="border-b border-slate-200 bg-[#F8FAFC] text-xs font-semibold text-slate-600">
+                        <tr>
+                          <th className="px-4 py-3">No</th>
+                          <th className="px-4 py-3">Peserta & NISN</th>
+                          <th className="px-4 py-3">Kelas / Ruang</th>
+                          <th className="px-4 py-3">Status Pengerjaan</th>
+                          <th className="px-4 py-3 text-right">Nilai Akhir</th>
+                          <th className="px-4 py-3">Waktu Kumpul</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 text-xs">
+                        {filteredParticipants.length === 0 ? (
+                          <tr>
+                            <td colSpan={6} className="px-4 py-6 text-center text-slate-500">
+                              Tidak ada peserta yang sesuai filter.
+                            </td>
+                          </tr>
+                        ) : (
+                          filteredParticipants.map((p, idx) => (
+                            <tr key={p.studentId} className="hover:bg-slate-50/70">
+                              <td className="px-4 py-3 font-mono text-slate-500">{idx + 1}</td>
+                              <td className="px-4 py-3">
+                                <p className="font-semibold text-slate-900">{p.studentName}</p>
+                                <p className="font-mono text-[11px] text-slate-500">
+                                  {p.studentNisn}
+                                </p>
+                              </td>
+                              <td className="px-4 py-3 text-slate-700">
+                                {p.studentClass}
+                                {p.studentRoom ? ` · ${p.studentRoom}` : ''}
+                              </td>
+                              <td className="px-4 py-3">
+                                {p.status === 'submitted' ? (
+                                  <span className="inline-flex rounded-md bg-emerald-50 px-2 py-0.5 font-semibold text-[#15803D]">
+                                    Sudah Mengerjakan
+                                  </span>
+                                ) : p.status === 'in_progress' ? (
+                                  <span className="inline-flex rounded-md bg-amber-50 px-2 py-0.5 font-semibold text-[#B45309]">
+                                    Sedang Mengerjakan
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex rounded-md bg-red-50 px-2 py-0.5 font-semibold text-[#B91C1C]">
+                                    Tidak Mengerjakan
+                                  </span>
+                                )}
+                              </td>
+                              <td className="px-4 py-3 text-right font-mono font-bold text-[#0F294D]">
+                                {p.finalScore !== null ? p.finalScore : '—'}
+                              </td>
+                              <td className="px-4 py-3 text-slate-500">
+                                {p.submittedAt
+                                  ? new Date(p.submittedAt).toLocaleString('id-ID')
+                                  : '—'}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })()
+          ) : subTab === 'grades' ? (
             <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-slate-200 bg-[#F8FAFC] text-xs font-semibold text-slate-600">

@@ -313,10 +313,23 @@ export interface ItemAnalysisRow {
   neutralMode?: 'normal' | 'bonus_all' | 'excluded';
 }
 
+export interface ExamParticipantStatus {
+  studentId: string;
+  studentName: string;
+  studentNisn: string;
+  studentClass: string;
+  studentRoom: string;
+  status: 'submitted' | 'in_progress' | 'not_started';
+  finalScore: number | null;
+  passedKkm: boolean | null;
+  submittedAt: string | null;
+}
+
 export interface ExamAnalyticsSummary {
   exam: Exam;
   totalParticipants: number;
   submittedCount: number;
+  notSubmittedCount?: number;
   passedKkmCount: number;
   kkmPassRate: number;
   averageScore: number;
@@ -327,6 +340,7 @@ export interface ExamAnalyticsSummary {
   classBreakdown: Array<{ className: string; average: number; passRate: number; count: number }>;
   itemAnalysis: ItemAnalysisRow[];
   submissions: SubmissionRecord[];
+  participantStatuses?: ExamParticipantStatus[];
 }
 
 export interface LmsApiKeyRecord {

@@ -2,10 +2,58 @@ import { db, mapQuestionRow } from './database.ts';
 import type {
   Exam,
   ExamAnalyticsSummary,
+  ExamParticipantStatus,
   ItemAnalysisRow,
   Question,
   SubmissionRecord,
 } from '../src/types/cbt.ts';
+
+function normalizeClassForEligibility(raw: string): { className: string; gradeLevel: string } {
+  const cleaned = String(raw || '').trim().toUpperCase();
+  if (
+    cleaned.startsWith('SD') ||
+    cleaned.includes('TRYOUT') ||
+    /^VI([\s\-_]|$)/.test(cleaned) ||
+    /^6([\s\-_]|$)/.test(cleaned)
+  ) {
+    return {
+      className: cleaned.replace(/^TRYOUT[\s\-_]*SD$/i, 'SD-TRYOUT') || 'SD-TRYOUT',
+      gradeLevel: 'Tryout SD',
+    };
+  }
+  const numMatch = cleaned.match(/^(7|8|9)[\s\-_]*([A-Z0-9]+)?$/);
+  if (numMatch) {
+    const roman = numMatch[1] === '7' ? 'VII' : numMatch[1] === '8' ? 'VIII' : 'IX';
+    return { className: `${roman}-${numMatch[2] || 'A'}`, gradeLevel: `Kelas ${roman}` };
+  }
+  const romMatch = cleaned.match(/^(VIII|VII|IX)[\s\-_]*([A-Z0-9]+)?$/);
+  if (romMatch) {
+    return { className: `${romMatch[1]}-${romMatch[2] || 'A'}`, gradeLevel: `Kelas ${romMatch[1]}` };
+  }
+  return { className: cleaned || 'VII-A', gradeLevel: 'Kelas VII' };
+}
+
+function isStudentEligible(className: string, examGrade: string, targetClasses?: string): boolean {
+  const stu = normalizeClassForEligibility(className);
+  const cleanGrade = String(examGrade || '').trim().toUpperCase();
+  if (
+    cleanGrade &&
+    cleanGrade !== 'SEMUA JENJANG' &&
+    cleanGrade !== 'ALL' &&
+    cleanGrade !== stu.gradeLevel.toUpperCase()
+  ) {
+    return false;
+  }
+  const targets = String(targetClasses || '')
+    .split(/[,;/|&+]+/)
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .map((t) => normalizeClassForEligibility(t).className);
+  if (targets.length > 0 && !targets.includes(stu.className)) {
+    return false;
+  }
+  return true;
+}
 
 export function gradeObjectiveAnswers(
   questions: Question[],
@@ -316,10 +364,50 @@ export function computeExamAnalytics(examId: string): ExamAnalyticsSummary | nul
     };
   });
 
+  const mappedExam = mapExamRow(examRow, questions.length);
+  const allStudents = db
+    .prepare("SELECT id, name, nisn_or_nip, class_name, room FROM users WHERE role = 'student' ORDER BY class_name ASC, name ASC")
+    .all() as Array<Record<string, unknown>>;
+
+  const subByStudent = new Map<string, SubmissionRecord>();
+  for (const sub of submissions) {
+    if (!subByStudent.has(sub.studentId)) subByStudent.set(sub.studentId, sub);
+  }
+  const sessionByStudent = new Map<string, Record<string, unknown>>();
+  for (const sess of sessionRows) {
+    const sid = String(sess.student_id || '');
+    if (sid && !sessionByStudent.has(sid)) sessionByStudent.set(sid, sess);
+  }
+
+  const participantStatuses: ExamParticipantStatus[] = [];
+  for (const stu of allStudents) {
+    const studentId = String(stu.id);
+    const className = String(stu.class_name || '');
+    const sub = subByStudent.get(studentId);
+    const sess = sessionByStudent.get(studentId);
+    if (!sub && !sess && !isStudentEligible(className, mappedExam.gradeLevel, mappedExam.targetClasses)) {
+      continue;
+    }
+    participantStatuses.push({
+      studentId,
+      studentName: String(stu.name || 'Peserta'),
+      studentNisn: String(stu.nisn_or_nip || '-'),
+      studentClass: className || '-',
+      studentRoom: String(stu.room || ''),
+      status: sub ? 'submitted' : sess ? 'in_progress' : 'not_started',
+      finalScore: sub ? sub.percentage : null,
+      passedKkm: sub ? sub.passedKkm : null,
+      submittedAt: sub ? sub.submittedAt : null,
+    });
+  }
+
+  const notSubmittedCount = participantStatuses.filter((p) => p.status !== 'submitted').length;
+
   return {
-    exam: mapExamRow(examRow, questions.length),
-    totalParticipants: sessionRows.length,
+    exam: mappedExam,
+    totalParticipants: participantStatuses.length || sessionRows.length,
     submittedCount,
+    notSubmittedCount,
     passedKkmCount,
     kkmPassRate,
     averageScore,
@@ -330,5 +418,6 @@ export function computeExamAnalytics(examId: string): ExamAnalyticsSummary | nul
     classBreakdown,
     itemAnalysis,
     submissions,
+    participantStatuses,
   };
 }
