@@ -277,10 +277,10 @@ export const LeaderboardPage: React.FC<LeaderboardPageProps> = ({
             </div>
             <div>
               <h1 className="text-lg font-bold text-[#0F294D]">
-                Leaderboard Tryout · {branding.schoolName}
+                Papan Peringkat (Leaderboard) · {branding.schoolName}
               </h1>
               <p className="text-xs text-slate-500">
-                Papan peringkat langsung peserta tryout &amp; evaluasi · Diperbarui {lastUpdated || '-'}
+                Papan peringkat langsung peserta ujian &amp; tryout · Diperbarui {lastUpdated || '-'}
               </p>
             </div>
           </div>
@@ -365,7 +365,7 @@ export const LeaderboardPage: React.FC<LeaderboardPageProps> = ({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {activeExamMeta && (
+              {userRole === 'admin' && activeExamMeta && (
                 <button
                   type="button"
                   disabled={togglingExam}
@@ -379,12 +379,12 @@ export const LeaderboardPage: React.FC<LeaderboardPageProps> = ({
                   {activeExamMeta.showLeaderboard ? (
                     <>
                       <Eye className="h-3.5 w-3.5" />
-                      Ujian Ini: Tampil di Publik
+                      Ujian Ini: Tampil Umum
                     </>
                   ) : (
                     <>
                       <EyeOff className="h-3.5 w-3.5" />
-                      Ujian Ini: Privat
+                      Ujian Ini: Nonaktif
                     </>
                   )}
                 </button>

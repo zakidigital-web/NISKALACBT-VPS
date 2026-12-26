@@ -3710,6 +3710,12 @@ app.patch('/api/exams/:id', requireAuth(['admin', 'teacher']), (req: AuthRequest
         ? 1
         : 0
       : Number(existing.require_fullscreen || 0);
+  if (showLeaderboard !== undefined && req.user!.role !== 'admin') {
+    res.status(403).json({
+      error: 'Hanya admin yang dapat mengaktifkan atau menonaktifkan papan peringkat ujian.',
+    });
+    return;
+  }
   const nextShowLeaderboard =
     showLeaderboard !== undefined
       ? showLeaderboard

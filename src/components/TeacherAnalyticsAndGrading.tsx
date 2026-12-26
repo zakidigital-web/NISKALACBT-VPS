@@ -35,6 +35,7 @@ import type {
   Question,
   SchoolBranding,
   SubmissionRecord,
+  UserRole,
 } from '../types/cbt';
 
 interface TeacherAnalyticsAndGradingProps {
@@ -42,6 +43,7 @@ interface TeacherAnalyticsAndGradingProps {
   selectedExamId: string;
   onSelectExam: (id: string) => void;
   branding?: SchoolBranding;
+  userRole?: UserRole;
   onExamsChanged?: () => void;
 }
 
@@ -50,6 +52,7 @@ export const TeacherAnalyticsAndGrading: React.FC<TeacherAnalyticsAndGradingProp
   selectedExamId,
   onSelectExam,
   branding,
+  userRole,
   onExamsChanged,
 }) => {
   const [workspaceTab, setWorkspaceTab] = useState<'exam_analytics' | 'leger_dkn'>('exam_analytics');
@@ -429,21 +432,23 @@ export const TeacherAnalyticsAndGrading: React.FC<TeacherAnalyticsAndGradingProp
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    disabled={savingLeaderboardToggle}
-                    onClick={() => void handleToggleShowLeaderboard()}
-                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-50 ${
-                      analytics.exam.showLeaderboard
-                        ? 'border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100'
-                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    <Trophy className="h-3.5 w-3.5" />
-                    {analytics.exam.showLeaderboard
-                      ? 'Leaderboard: Publik'
-                      : 'Leaderboard: Privat'}
-                  </button>
+                  {userRole === 'admin' && (
+                    <button
+                      type="button"
+                      disabled={savingLeaderboardToggle}
+                      onClick={() => void handleToggleShowLeaderboard()}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-50 ${
+                        analytics.exam.showLeaderboard
+                          ? 'border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Trophy className="h-3.5 w-3.5" />
+                      {analytics.exam.showLeaderboard
+                        ? 'Leaderboard: Publik'
+                        : 'Leaderboard: Privat'}
+                    </button>
+                  )}
                   <button
                     type="button"
                     disabled={savingReviewPolicy}
@@ -1029,18 +1034,20 @@ export const TeacherAnalyticsAndGrading: React.FC<TeacherAnalyticsAndGradingProp
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  disabled={savingLeaderboardToggle}
-                  onClick={() => void handleToggleShowLeaderboard()}
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50 ${
-                    analytics.exam.showLeaderboard
-                      ? 'border-amber-300 bg-amber-100 text-amber-900'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  {analytics.exam.showLeaderboard ? 'Sembunyikan dari Siswa' : 'Tampilkan ke Siswa'}
-                </button>
+                {userRole === 'admin' && (
+                  <button
+                    type="button"
+                    disabled={savingLeaderboardToggle}
+                    onClick={() => void handleToggleShowLeaderboard()}
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50 ${
+                      analytics.exam.showLeaderboard
+                        ? 'border-amber-300 bg-amber-100 text-amber-900'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    {analytics.exam.showLeaderboard ? 'Sembunyikan dari Siswa' : 'Tampilkan ke Siswa'}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setLeaderboardOpen(false)}

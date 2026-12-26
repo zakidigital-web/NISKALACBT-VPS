@@ -614,7 +614,7 @@ export default function App() {
         { id: 'orchestrator', label: '2. Manajemen Ujian', icon: Layers, roles: ['admin', 'teacher'] },
         { id: 'monitor', label: '3. Pemantauan Live', icon: MonitorCheck, roles: ['admin', 'teacher'] },
         { id: 'analytics', label: '4. Nilai & Koreksi', icon: BarChart3, roles: ['admin', 'teacher'] },
-        { id: 'leaderboard', label: 'Leaderboard Tryout', icon: Trophy, roles: ['admin', 'teacher'] },
+        { id: 'leaderboard', label: 'Papan Peringkat', icon: Trophy, roles: ['admin', 'teacher'] },
       ],
     },
     {
@@ -1029,6 +1029,7 @@ export default function App() {
               selectedExamId={selectedExamId}
               onSelectExam={setSelectedExamId}
               branding={branding}
+              userRole={user.role}
               onExamsChanged={() => void loadExams()}
             />
           )}
